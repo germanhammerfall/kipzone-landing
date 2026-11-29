@@ -346,30 +346,8 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
   font-weight: 700;
   letter-spacing: .02em;
 }
-.paywall h1 { margin-bottom: 28px; }
+.paywall h1 { margin-bottom: 0; }
 .paywall .features { gap: 22px; }
-.plans { display: grid; gap: 10px; margin-top: 32px; }
-.plan {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 16px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--surface);
-  text-align: left;
-  box-shadow: inset 0 0 0 2px transparent;
-  cursor: pointer;
-  transition: box-shadow .2s ease;
-}
-.plan-annual { box-shadow: inset 0 0 0 2px var(--accent); }
-.plan-name { display: grid; gap: 2px; }
-.plan-name b { font-weight: 600; }
-.plan-name small { color: var(--label-2); font-size: 14px; }
-.plan-tag { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
-.plan-price { color: var(--label-2); font-size: 15px; text-align: right; }
 .steps { display: grid; gap: 14px; margin: 28px 0 0; padding: 0; list-style: none; counter-reset: step; }
 .steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; color: var(--label-2); font-size: 15px; counter-increment: step; }
 .steps li::before {
@@ -433,7 +411,12 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .cta:disabled { background: var(--surface-2); color: var(--label-3); cursor: default; transform: none; }
 .cta-secondary { background: var(--surface); color: var(--label); }
 .cta svg { width: 20px; height: 20px; }
-.cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.store-buttons { display: grid; gap: 10px; }
+.store-button { gap: 12px; height: 60px; }
+.store-button svg { width: 24px; height: 24px; }
+.store-button span { display: grid; text-align: left; font-size: 19px; line-height: 1.1; letter-spacing: -.02em; }
+.store-button small { font-size: 12px; font-weight: 500; letter-spacing: 0; opacity: .8; }
+@media (min-width: 40rem) { .store-buttons { grid-template-columns: 1fr 1fr; } }
 .actions-note { margin: 0; color: var(--label-2); font-size: 13px; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,11 +5,6 @@ import { sendAnswers } from './firebase-respuestas.js?v=3';
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
 // =====================================================================
 
-// Precios: los pone cada tienda según el país. Si los escribes aquí tal
-// cual quieres que se vean (por ejemplo '$29.990 al año'), aparecen en la
-// pantalla de pago. Si los dejas en null, dice «Precio en la tienda».
-const PRICES = { annual: null, monthly: null };
-
 // Prueba social REAL. Mientras estén vacías, esa pantalla no se muestra al
 // público (para verla con el hueco marcado: kipzone.run/plan/?borrador).
 // No pongas números ni frases que no sean reales.
@@ -31,10 +26,8 @@ const PROOF = {
   ],
 };
 
-// Hoy KipZone Pro se paga dentro de la app. Si algún día hay pago en la web,
-// pon aquí la dirección y el botón final irá directo ahí.
-const CHECKOUT_URL = null;
-
+// La pantalla final no muestra precios: lleva a descargar la app, y KipZone
+// Pro se activa dentro de ella.
 const APP_STORE = 'https://apps.apple.com/app/id6805294126';
 const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.redsocial';
 
@@ -850,30 +843,33 @@ function renderPlan() {
   };
 }
 
+// Pantalla final: descargar la app. Sin precios ni planes; siempre se ven
+// los dos botones (primero el de la tienda de su teléfono).
 function renderPaywall() {
   const a = state.answers;
-  const os = platform();
   const goal = goalOf();
-  track('embudo_pago_visto', { objetivo: a.goal, nivel: a.level });
+  track('embudo_descarga_vista', { objetivo: a.goal, nivel: a.level });
   if (!state.reachedPaywall) {
     state.reachedPaywall = true;
     save();
   }
 
   const storeLink = (kind, secondary) => h('a', {
-    class: `cta${secondary ? ' cta-secondary' : ''}`,
+    class: `cta store-button${secondary ? ' cta-secondary' : ''}`,
     href: kind === 'ios' ? APP_STORE : GOOGLE_PLAY,
     onclick: () => {
       const store = kind === 'ios' ? 'app_store' : 'google_play';
       track('embudo_tienda_click', { tienda: store });
       send({ storeClick: store }, true);
     },
-  }, svg(kind === 'ios' ? 'apple' : 'android'), kind === 'ios' ? 'Descargar en App Store' : 'Descargar en Google Play');
+  }, svg(kind === 'ios' ? 'apple' : 'android'),
+  h('span', {}, h('small', {}, kind === 'ios' ? 'Descargar en' : 'Disponible en'), kind === 'ios' ? 'App Store' : 'Google Play'));
 
-  let buttons;
-  if (CHECKOUT_URL) buttons = h('a', { class: 'cta', href: CHECKOUT_URL, onclick: () => track('embudo_pago_click') }, 'Activar KipZone Pro');
-  else if (os === 'desktop') buttons = h('div', { class: 'cta-row' }, storeLink('ios'), storeLink('android', true));
-  else buttons = [storeLink(os), h('p', { class: 'actions-note' }, 'Activas Pro dentro de la app · Cancela cuando quieras')];
+  const order = platform() === 'android' ? ['android', 'ios'] : ['ios', 'android'];
+  const buttons = [
+    h('div', { class: 'store-buttons' }, storeLink(order[0]), storeLink(order[1], true)),
+    h('p', { class: 'actions-note' }, 'Descarga gratis · Activas Pro dentro de la app'),
+  ];
 
   const km = (key) => (a[`${key}Unknown`] ? 'No lo sé' : parseKm(a[key]) != null ? `${parseKm(a[key])} km` : '');
   const summary = [
@@ -896,29 +892,20 @@ function renderPaywall() {
     className: 'paywall',
     body: [
       h('span', { class: 'pro-badge' }, 'KipZone Pro'),
-      h('h1', { id: 'titulo' }, goal && goal.meters ? `Tu plan para el ${goal.short}, completo.` : 'Tu plan, completo.'),
+      h('h1', { id: 'titulo' }, 'Descarga KipZone y empieza tu plan.'),
+      h('p', { class: 'lead' }, goal && goal.meters ? `Tu plan para el ${goal.short} te espera en la app, con KipZone Pro:` : 'Tu plan te espera en la app, con KipZone Pro:'),
       h('ul', { class: 'features' },
         feature('target', 'Plan del método noruego', 'Adaptado a tu nivel y a tu meta: 5K, 10K, media maratón o maratón.'),
         feature('zone', 'Tu Zona Dorada', 'Tu ritmo de umbral: la intensidad justa para mejorar sin pasarte.'),
         feature('watch', 'Las sesiones, en tu Apple Watch', 'Llegan a la app Entrenamiento con alertas de ritmo. Necesitas iPhone con iOS 17 o superior.'),
         feature('trophy', 'Arenas y ranking', 'Compite en las arenas y sube en el ranking de tu zona.')),
-      h('div', { class: 'plans', role: 'list' },
-        h('div', { class: 'plan plan-annual', role: 'listitem' },
-          h('span', { class: 'plan-name' }, h('b', {}, 'Anual', h('span', { class: 'plan-tag' }, 'Recomendado')), h('small', {}, 'Un pago al año')),
-          h('span', { class: 'plan-price' }, PRICES.annual || 'Precio en la tienda')),
-        h('div', { class: 'plan', role: 'listitem' },
-          h('span', { class: 'plan-name' }, h('b', {}, 'Mensual'), h('small', {}, 'Sin permanencia')),
-          h('span', { class: 'plan-price' }, PRICES.monthly || 'Precio en la tienda'))),
       h('ol', { class: 'steps' },
-        h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ' e inicia sesión.')),
-        h('li', {}, h('span', {}, h('b', {}, 'Activa Pro'), ' en la app. Si tu cuenta puede, la tienda te muestra la prueba gratis antes de cobrar.')),
+        h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ' desde la App Store o Google Play, e inicia sesión.')),
+        h('li', {}, h('span', {}, h('b', {}, 'Activa KipZone Pro'), ' dentro de la app.')),
         h('li', {}, h('span', {}, h('b', {}, 'Entra a Coaching'), ' y responde Mi objetivo con estas mismas respuestas. Tu plan queda listo.'))),
       h('details', { class: 'answers' },
         h('summary', {}, 'Tus respuestas'),
         h('dl', {}, summary.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))),
-      h('p', { class: 'legal' },
-        'El pago se hace con la App Store o Google Play, dentro de la app. La suscripción se renueva sola al precio del plan, salvo que la canceles al menos 24 horas antes de que termine el período. Puedes cancelarla cuando quieras en los ajustes de tu cuenta de la tienda. ',
-        h('a', { href: '/terms/' }, 'Términos'), ' · ', h('a', { href: '/privacy/' }, 'Privacidad')),
     ],
     custom: buttons,
   };
