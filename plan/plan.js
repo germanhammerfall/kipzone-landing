@@ -244,6 +244,7 @@ function choose(key, value) {
 }
 
 let advanceTimer = 0;
+let levelTapped = null; // nivel tocado en «Tu nivel», solo para mostrar la explicación
 function autoAdvance() {
   window.clearTimeout(advanceTimer);
   advanceTimer = window.setTimeout(next, reduceMotion() ? 0 : 280);
@@ -478,14 +479,45 @@ const SCREENS = [
         method: 'La semana del método: dos sesiones de umbral, un rodaje fácil y una salida larga, con días suaves entre medio.',
         volume: 'La semana del método más rodajes fáciles extra hasta completar tus minutos, sin juntar dos sesiones de umbral.',
       }[level];
-      const steps = [['start', 'Inicio', 'Empiezas de cero'], ['base', 'Base', 'Hasta 4 h por semana'], ['method', 'Método', '4 a 6 h por semana'], ['volume', 'Más volumen', 'Más de 6 h por semana']];
+      // El nivel no se elige: sale de los minutos por semana (y de «Estoy
+      // empezando»), con las mismas reglas de la app. Tocar otro nivel
+      // explica qué hace falta y lleva a cambiar esa respuesta.
+      const steps = [
+        ['start', 'Inicio', 'Empiezas de cero', 'Inicio es para quien está empezando o todavía no corre.'],
+        ['base', 'Base', 'Hasta 4 h por semana', 'Base necesita de 1 a 239 minutos por semana.'],
+        ['method', 'Método', '4 a 6 h por semana', 'Método necesita de 240 a 360 minutos por semana.'],
+        ['volume', 'Más volumen', 'Más de 6 h por semana', 'Más volumen necesita más de 360 minutos por semana.'],
+      ];
+      const tapped = steps.find((st) => st[0] === levelTapped);
+      let hint = null;
+      if (tapped && tapped[0] !== level) {
+        const starting = a.level === 'starting';
+        hint = h('div', { class: 'level-hint', role: 'status' },
+          h('p', {}, starting && tapped[0] !== 'start'
+            ? `Respondiste «Estoy empezando», por eso tu nivel es Inicio. Para ${tapped[1]} cambia tu nivel actual.`
+            : `${tapped[3]} Tú corres ${minutes} minutos.`),
+          h('button', { type: 'button', class: 'text-button', onclick: () => { levelTapped = null; go(starting && tapped[0] !== 'start' ? 'level' : 'minutes'); } },
+            starting && tapped[0] !== 'start' ? 'Cambiar mi nivel actual' : 'Cambiar mis minutos'));
+      }
       return {
         className: 'value',
         body: [
           header('Tu punto de partida', ['Tu nivel: ', h('span', { class: 'accent' }, E.LEVEL_NAMES[level]), '.']),
           h('p', { class: 'lead' }, text),
-          h('ol', { class: 'levels', 'aria-label': 'Niveles del plan' },
-            steps.map(([id, name, sub]) => h('li', { class: id === level ? 'is-current' : '' }, h('b', {}, name), h('small', {}, sub)))),
+          h('p', { class: 'note level-note' }, a.level === 'starting' ? 'Se calcula con tu respuesta «Estoy empezando».' : `Se calcula con tus ${minutes} minutos por semana. Toca un nivel para ver qué necesita.`),
+          h('ul', { class: 'levels', 'aria-label': 'Niveles del plan' },
+            steps.map(([id, name, sub]) => h('li', {},
+              h('button', {
+                type: 'button',
+                class: `level${id === level ? ' is-current' : ''}${id === levelTapped && id !== level ? ' is-tapped' : ''}`,
+                'aria-current': id === level ? 'true' : null,
+                onclick: () => {
+                  levelTapped = id;
+                  render();
+                  document.querySelector('.level-hint')?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+                },
+              }, h('b', {}, name), h('small', {}, id === level ? `${sub} · Tu nivel` : sub))))),
+          hint,
           h('p', { class: 'note' }, 'Ningún nivel queda fuera: cada uno tiene su plan.'),
         ],
         cta: { label: 'Continuar', onClick: next },
@@ -992,6 +1024,7 @@ function next() {
 
 function go(id) {
   window.clearTimeout(advanceTimer);
+  levelTapped = null;
   goingBack = false;
   state.step = id;
   save();
