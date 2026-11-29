@@ -447,6 +447,9 @@ const SCREENS = [
   {
     id: 'proof',
     kind: 'value',
+    // Sin números ni testimonios reales, la pantalla no se muestra al público.
+    // Para ver el hueco marcado: kipzone.run/plan/?borrador
+    when: () => PROOF.stats.length > 0 || PROOF.testimonials.length > 0 || new URLSearchParams(window.location.search).has('borrador'),
     render: () => {
       const empty = !PROOF.stats.length && !PROOF.testimonials.length;
       return {
@@ -709,7 +712,10 @@ window.addEventListener('popstate', (event) => {
   window.clearTimeout(advanceTimer);
   let id = event.state?.step || 'cover';
   // Volver no repite la animación de carga.
-  if (id === 'loading') id = state.step === 'summary' ? 'proof' : 'summary';
+  if (id === 'loading') {
+    const list = active();
+    id = state.step === 'summary' ? list[list.findIndex((s) => s.id === 'loading') - 1].id : 'summary';
+  }
   if (!active().some((s) => s.id === id)) id = 'cover';
   goingBack = true;
   state.step = id;
