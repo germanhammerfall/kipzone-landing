@@ -1,122 +1,132 @@
 import * as E from './engine.js?v=1';
 
-// ---- Configuración de venta ----
-// Hoy KipZone Pro solo se contrata dentro de la app (App Store o Google Play,
-// vía RevenueCat). Los precios cambian por país y los pone la tienda, por eso
-// están vacíos: si se completan aquí (texto tal cual, p. ej. «$29.990/año»),
-// la pantalla de pago los muestra. Si algún día hay pago web, `checkoutUrl`
-// manda el botón principal a esa dirección en vez de a la tienda.
-const CONFIG = {
-  prices: { annual: null, monthly: null },
-  checkoutUrl: null,
-  appStore: 'https://apps.apple.com/app/id6805294126',
-  googlePlay: 'https://play.google.com/store/apps/details?id=com.revive.redsocial',
-};
+// =====================================================================
+// 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
+// =====================================================================
 
-const STORAGE_KEY = 'kz-plan-funnel-v1';
-const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-const DAY_SHORT = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
-const GOAL_METERS = { fiveK: 5000, tenK: 10000, half: 21097.5, marathon: 42195 };
-const GOAL_LABELS = { fiveK: '5K', tenK: '10K', half: 'media maratón', marathon: 'maratón' };
+// Precios: los pone cada tienda según el país. Si los escribes aquí tal
+// cual quieres que se vean (por ejemplo '$29.990 al año'), aparecen en la
+// pantalla de pago. Si los dejas en null, dice «Precio en la tienda».
+const PRICES = { annual: null, monthly: null };
 
-const DEFAULTS = {
-  purpose: null,
-  distance: null,
-  experience: null,
-  currentDays: null,
-  minutes: 150,
-  refMeters: 5000,
-  refTime: '',
-  refSuggested: false,
-  availableDays: [],
-  maxSessions: null,
-  longRunDay: null,
-  raceDate: '',
-  noRaceDate: false,
-  watch: null,
-};
+// Prueba social REAL. Mientras estén vacías, la pantalla muestra un hueco
+// amarillo marcado. No pongas números ni frases que no sean reales.
+// Ejemplo de número:      { value: '1.200', label: 'corredores en Santiago' }
+// Ejemplo de testimonio:  { quote: 'Texto exacto', name: 'Nombre A.', detail: 'Corre 10K' }
+const PROOF = { stats: [], testimonials: [] };
 
-const screen = document.querySelector('[data-screen]');
-const actions = document.querySelector('[data-actions]');
-const backButton = document.querySelector('[data-back]');
-const progress = document.querySelector('[data-progress]');
-const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+// Hoy KipZone Pro se paga dentro de la app. Si algún día hay pago en la web,
+// pon aquí la dirección y el botón final irá directo ahí.
+const CHECKOUT_URL = null;
 
-let state = restore();
-let loadingTimer = 0;
+const APP_STORE = 'https://apps.apple.com/app/id6805294126';
+const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.redsocial';
 
-function restore() {
+// =====================================================================
+// 2. RESPUESTAS GUARDADAS EN EL NAVEGADOR
+// =====================================================================
+// Se guardan en el navegador de cada persona con el nombre de abajo. Duran
+// 30 días. Para verlas en tu navegador: kipzone.run/plan/?ver=respuestas
+
+const STORAGE_KEY = 'kipzone-embudo-v1';
+const MAX_AGE = 30 * 86400000;
+
+function emptyAnswers() {
+  return { goal: null, level: null, days: null, hasRace: null, raceDate: '', refMeters: 5000, refTime: '', refUnknown: false, struggles: [] };
+}
+
+function load() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved && saved.answers) return { step: saved.step || 'intro', answers: { ...DEFAULTS, ...saved.answers } };
+    if (saved && saved.version === 1 && Date.now() - saved.savedAt < MAX_AGE) {
+      return { step: saved.step, answers: { ...emptyAnswers(), ...saved.answers } };
+    }
   } catch (_) {
-    // Sin almacenamiento (modo privado, bloqueado): se empieza de cero.
+    // Navegador sin almacenamiento (modo privado): se empieza de cero.
   }
-  return { step: 'intro', answers: { ...DEFAULTS } };
+  return { step: 'cover', answers: emptyAnswers() };
 }
 
-function persist() {
+function save() {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, savedAt: Date.now(), step: state.step, answers: state.answers }));
   } catch (_) {
-    // No es imprescindible: solo sirve para no perder las respuestas al recargar.
+    // Si no se puede guardar, el embudo sigue funcionando igual.
   }
 }
 
+function forget() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch (_) {
+    // Nada que borrar.
+  }
+}
+
+// Eventos para medir el embudo (si después conectas Google Tag Manager o
+// similar). No incluyen respuestas personales.
 function track(event, detail = {}) {
   window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({ event, funnel: 'kipzone_pro_plan', ...detail });
+  window.dataLayer.push({ event, embudo: 'kipzone_pro', ...detail });
 }
 
-// ---- Derivados de las respuestas ----
+// =====================================================================
+// 3. TEXTOS E ÍCONOS
+// =====================================================================
 
-const a = () => state.answers;
-const isStarting = (ans = a()) => ans.experience === 'starting';
-const goal = (ans = a()) => (ans.purpose === 'distance' ? ans.distance : ans.purpose);
-const isRace = (ans = a()) => ans.purpose === 'distance' && (ans.distance === 'half' || ans.distance === 'marathon');
-const level = (ans = a()) => E.trainingLevel({ experience: ans.experience, minutes: isStarting(ans) ? 0 : ans.minutes });
+const ICONS = {
+  back: '<path d="M15 4.5 7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  five: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  ten: '<path d="M4 17l6-6 4 4 6-7m0 0h-5m5 0v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  half: '<path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  restart: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  seed: '<path d="M12 20v-8m0 0c0-4 3-7 7-7 0 4-3 7-7 7Zm0 0C12 8 9 5 5 5c0 4 3 7 7 7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  shoe: '<path d="M3 16h15a3 3 0 0 0 3-3c-3 0-6-1-8-4l-2 1-2-2-3 1-3 7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  medal: '<circle cx="12" cy="15" r="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m9 10.5-3-7.5h4l2 5m3 2.5 3-7.5h-4l-1.2 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  gauge: '<path d="M4 16a8 8 0 1 1 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m12 16 4-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  battery: '<rect x="3" y="7" width="16" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 11v2M7 11v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  flat: '<path d="M3 12h4l2-4 3 8 2-4h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  question: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14m0 3h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  waves: '<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  target: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
+  bars: '<path d="M5 20v-6m5 6V8m5 12v-9m5 9V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  person: '<circle cx="12" cy="7" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  watch: '<rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 6l.8-3h4.4l.8 3M9 18l.8 3h4.4l.8-3M12 9.5V12l1.8 1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4Zm0 2H5a3 3 0 0 0 3 4m8-4h3a3 3 0 0 1-3 4M12 13v4m-4 3h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  zone: '<path d="M12 3a9 9 0 1 0 9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M17 3l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" fill="currentColor"/>',
+  apple: '<path fill="currentColor" d="M16.6 2c.12 1.2-.4 2.4-1.13 3.25-.8.9-2.1 1.6-3.3 1.5-.16-1.17.45-2.4 1.18-3.18C14.17 2.66 15.52 2.05 16.6 2ZM20.5 17.3c-.48 1.06-.7 1.53-1.32 2.47-.87 1.31-2.1 2.95-3.6 2.98-1.34.02-1.7-.87-3.53-.86-1.83.01-2.22.88-3.56.86-1.5-.03-2.68-1.51-3.55-2.83C2.5 16.23 2 11.46 3.51 9.12c1.08-1.67 2.78-2.65 4.37-2.65 1.62 0 2.64.9 3.98.9 1.3 0 2.1-.91 3.96-.91 1.41 0 2.9.76 3.96 2.07-3.48 1.9-2.92 6.88.72 8.77Z"/>',
+  android: '<path fill="currentColor" d="M6.5 8.5h11A4 4 0 0 0 16 5.38l1.23-2.13-.87-.5-1.25 2.16a7 7 0 0 0-6.22 0L7.64 2.75l-.87.5L8 5.38A4 4 0 0 0 6.5 8.5Zm2.75-2a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5Zm5.5 0a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5ZM6.5 10v8a1 1 0 0 0 1 1H8v2a1 1 0 0 0 2 0v-2h4v2a1 1 0 0 0 2 0v-2h.5a1 1 0 0 0 1-1v-8h-11ZM4 10a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0-1-1Zm16 0a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0-1-1Z"/>',
+};
 
-function refSeconds(ans = a()) {
-  if (isStarting(ans)) return null;
-  return E.parseTime(ans.refTime);
-}
+const GOALS = [
+  { value: 'fiveK', label: 'Mejorar mi 5K', sub: 'Correrlo más rápido', icon: 'five', meters: 5000, short: '5K' },
+  { value: 'tenK', label: 'Preparar un 10K', sub: 'Terminarlo o bajar mi tiempo', icon: 'ten', meters: 10000, short: '10K' },
+  { value: 'half', label: 'Preparar una media maratón', sub: '21 kilómetros', icon: 'half', meters: 21097.5, short: 'media maratón' },
+  { value: 'wellbeing', label: 'Correr con constancia', sub: 'Una rutina que pueda mantener', icon: 'calendar', short: 'constancia' },
+  { value: 'return', label: 'Volver a correr', sub: 'Después de un tiempo parado', icon: 'restart', short: 'regreso' },
+];
 
-function engineAnswers(ans = a()) {
-  const days = ans.availableDays.length ? ans.availableDays : [2, 4, 7];
-  return {
-    experience: ans.experience,
-    minutes: isStarting(ans) ? 0 : ans.minutes,
-    currentDays: ans.currentDays || 0,
-    maxSessions: Math.min(ans.maxSessions || days.length, days.length),
-    availableDays: days,
-    longRunDay: ans.longRunDay,
-    refMeters: ans.refMeters,
-    refSeconds: refSeconds(ans),
-  };
-}
+const LEVELS = [
+  { value: 'starting', label: 'Estoy empezando', sub: 'Corro poco o nada', icon: 'seed' },
+  { value: 'regular', label: 'Corro con regularidad', sub: 'Salgo varias veces al mes', icon: 'shoe' },
+  { value: 'experienced', label: 'Tengo experiencia', sub: 'Entreno hace tiempo, con constancia', icon: 'medal' },
+];
 
-function suggestReference() {
-  const ans = a();
-  ans.refTime = E.formatDuration(E.suggestedSeconds(level(), ans.refMeters));
-  ans.refSuggested = true;
-}
+const STRUGGLES = [
+  { value: 'pace', label: 'No sabía a qué ritmo correr', icon: 'gauge' },
+  { value: 'tired', label: 'Terminaba agotado o con molestias', icon: 'battery' },
+  { value: 'consistency', label: 'Me costaba ser constante', icon: 'calendar' },
+  { value: 'plateau', label: 'Dejé de mejorar', icon: 'flat' },
+  { value: 'none', label: 'Nunca he seguido un plan', icon: 'question' },
+];
 
-function weeksUntil(dateText) {
-  if (!dateText) return null;
-  const race = new Date(`${dateText}T12:00:00`);
-  if (Number.isNaN(race.getTime())) return null;
-  const days = (race - Date.now()) / 86400000;
-  return days > 0 ? Math.ceil(days / 7) : null;
-}
+const goalOf = (ans = state.answers) => GOALS.find((g) => g.value === ans.goal);
+const isStarting = (ans = state.answers) => ans.level === 'starting';
 
-function minutesLabel(min) {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  if (!h) return `${m} min`;
-  return m ? `${h} h ${m} min` : `${h} h`;
-}
-
-// ---- Utilidades de DOM ----
+// =====================================================================
+// 4. AYUDANTES
+// =====================================================================
 
 function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -125,8 +135,7 @@ function h(tag, props = {}, ...children) {
     if (key === 'class') el.className = value;
     else if (key === 'html') el.innerHTML = value;
     else if (key.startsWith('on')) el.addEventListener(key.slice(2).toLowerCase(), value);
-    else if (value === true) el.setAttribute(key, '');
-    else el.setAttribute(key, value);
+    else el.setAttribute(key, value === true ? '' : value);
   }
   for (const child of children.flat(Infinity)) {
     if (child == null || child === false) continue;
@@ -135,510 +144,78 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
-function heading(title, subtitle) {
-  return [h('h1', { class: 'q-title', id: 'screen-title' }, title), subtitle && h('p', { class: 'q-sub' }, subtitle)];
-}
+const svg = (name) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = ICONS[name];
+  return el;
+};
 
-function option({ label, sub, selected, onSelect, multi = false }) {
-  return h(
-    'button',
-    {
-      type: 'button',
-      class: `option${selected ? ' is-selected' : ''}`,
-      role: multi ? 'checkbox' : 'radio',
-      'aria-checked': selected ? 'true' : 'false',
-      onclick: onSelect,
-    },
-    h('span', { class: 'option-text' }, h('b', {}, label), sub && h('small', {}, sub)),
-    h('span', { class: 'option-mark', 'aria-hidden': 'true' })
-  );
-}
-
-function choiceList(items, current, onChoose, auto = true) {
-  return h(
-    'div',
-    { class: 'options', role: 'radiogroup', 'aria-labelledby': 'screen-title' },
-    items.map((item) =>
-      option({
-        label: item.label,
-        sub: item.sub,
-        selected: current === item.value,
-        onSelect: () => {
-          onChoose(item.value);
-          persist();
-          render();
-          if (auto) window.setTimeout(next, motion.matches ? 0 : 220);
-        },
-      })
-    )
-  );
-}
-
-function chips(items, current, onChoose, label) {
-  return h(
-    'div',
-    { class: 'chips', role: 'radiogroup', 'aria-label': label },
-    items.map((item) =>
-      h(
-        'button',
-        {
-          type: 'button',
-          class: `chip${current === item.value ? ' is-selected' : ''}`,
-          role: 'radio',
-          'aria-checked': current === item.value ? 'true' : 'false',
-          onclick: () => onChoose(item.value),
-        },
-        item.label
-      )
-    )
-  );
-}
-
-// ---- Pasos ----
-
-const STEPS = [
-  {
-    id: 'intro',
-    progress: false,
-    render: () => ({
-      className: 'intro',
-      body: [
-        h('figure', { class: 'intro-art' },
-          h('img', { src: '/assets/metodo-noruego-kipzone.webp', width: 1600, height: 900, alt: 'Cuatro iPhone con el plan de entrenamiento de KipZone y un Apple Watch' })),
-        h('p', { class: 'eyebrow' }, 'KipZone Coaching'),
-        h('h1', { class: 'intro-title', id: 'screen-title' }, 'Tu plan con el ', h('em', {}, 'método noruego.')),
-        h('p', { class: 'q-sub' }, 'Responde unas preguntas y te mostramos tu semana de entrenamiento, con tus ritmos calculados.'),
-        h('ul', { class: 'intro-points' },
-          h('li', {}, 'Mucho trote suave y umbral a la intensidad justa'),
-          h('li', {}, 'Cada día, una orden simple: «40 min a 6:10–7:20»'),
-          h('li', {}, 'Para 5K, 10K, media maratón, maratón o para volver a correr')),
-      ],
-      primary: { label: 'Crear mi plan', onClick: next },
-      note: '2 minutos · Gratis · Sin crear cuenta',
-    }),
-  },
-  {
-    id: 'purpose',
-    render: () => ({
-      body: [
-        heading('¿Qué quieres conseguir?'),
-        choiceList(
-          [
-            { value: 'distance', label: 'Mejorar una distancia', sub: '5K, 10K, media maratón o maratón' },
-            { value: 'wellbeing', label: 'Correr con constancia', sub: 'Una semana que puedas sostener' },
-            { value: 'returnToRunning', label: 'Volver a correr', sub: 'Después de un tiempo parado' },
-          ],
-          a().purpose,
-          (v) => (a().purpose = v)
-        ),
-      ],
-    }),
-  },
-  {
-    id: 'distance',
-    when: (ans) => ans.purpose === 'distance',
-    render: () => ({
-      body: [
-        heading('¿Qué distancia quieres mejorar?'),
-        choiceList(
-          [
-            { value: 'fiveK', label: '5 km' },
-            { value: 'tenK', label: '10 km' },
-            { value: 'half', label: 'Media maratón', sub: '21,1 km' },
-            { value: 'marathon', label: 'Maratón', sub: '42,2 km' },
-          ],
-          a().distance,
-          (v) => {
-            a().distance = v;
-            if (!a().refTime || a().refSuggested) a().refMeters = GOAL_METERS[v] <= 10000 ? GOAL_METERS[v] : 5000;
-          }
-        ),
-      ],
-    }),
-  },
-  {
-    id: 'experience',
-    render: () => ({
-      body: [
-        heading('¿Cómo describes tu nivel?'),
-        choiceList(
-          [
-            { value: 'starting', label: 'Estoy empezando', sub: 'Corro poco o nada' },
-            { value: 'regular', label: 'Corro con regularidad', sub: 'Salgo varias veces al mes' },
-            { value: 'experienced', label: 'Tengo experiencia', sub: 'Entreno con constancia hace tiempo' },
-          ],
-          a().experience,
-          (v) => (a().experience = v)
-        ),
-      ],
-    }),
-  },
-  {
-    id: 'currentDays',
-    when: (ans) => !isStarting(ans),
-    render: () => ({
-      body: [
-        heading('¿Cuántos días corres ahora?', 'En una semana normal.'),
-        chips(
-          [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) })),
-          a().currentDays,
-          (v) => {
-            a().currentDays = v;
-            persist();
-            window.setTimeout(next, motion.matches ? 0 : 220);
-            render();
-          },
-          'Días por semana'
-        ),
-      ],
-    }),
-  },
-  {
-    id: 'minutes',
-    when: (ans) => !isStarting(ans),
-    render: () => {
-      const value = h('output', { class: 'big-number', for: 'minutes' });
-      const levelTag = h('p', { class: 'level-tag' });
-      const update = () => {
-        value.textContent = minutesLabel(a().minutes);
-        levelTag.innerHTML = '';
-        levelTag.append('Tu nivel: ', h('b', {}, E.LEVEL_NAMES[level()]));
-      };
-      const input = h('input', {
-        type: 'range',
-        id: 'minutes',
-        min: 15,
-        max: 600,
-        step: 15,
-        value: a().minutes,
-        'aria-labelledby': 'screen-title',
-        oninput: (event) => {
-          a().minutes = Number(event.target.value);
-          update();
-          persist();
-        },
-      });
-      update();
-      return {
-        body: [
-          heading('¿Cuántos minutos corres por semana?', 'Sumando todas tus salidas. Con esto se arma tu nivel.'),
-          h('div', { class: 'slider' }, value, input, h('div', { class: 'slider-scale', 'aria-hidden': 'true' }, h('span', {}, '15 min'), h('span', {}, '10 h'))),
-          levelTag,
-          h('p', { class: 'hint' }, 'Tu semana usa el 100 % de estos minutos: no se sube por calendario.'),
-        ],
-        primary: { label: 'Continuar', onClick: next },
-      };
-    },
-  },
-  {
-    id: 'reference',
-    when: (ans) => !isStarting(ans),
-    render: () => {
-      const ans = a();
-      if (!ans.refTime) suggestReference();
-      const result = h('div', { class: 'live-result', 'aria-live': 'polite' });
-      const input = h('input', {
-        class: 'time-input',
-        id: 'ref-time',
-        type: 'text',
-        inputmode: 'numeric',
-        autocomplete: 'off',
-        placeholder: ans.refMeters >= 21097.5 ? 'h:mm:ss' : 'mm:ss',
-        value: ans.refTime,
-        'aria-label': 'Tiempo',
-        oninput: (event) => {
-          ans.refTime = event.target.value;
-          ans.refSuggested = false;
-          showResult();
-          persist();
-        },
-      });
-      const suggested = h('p', { class: 'hint' });
-      function showResult() {
-        result.innerHTML = '';
-        suggested.textContent = ans.refSuggested ? 'Es la marca sugerida para tu nivel. Si sabes la tuya, cámbiala.' : '';
-        const seconds = E.parseTime(ans.refTime);
-        input.classList.toggle('is-invalid', !seconds && ans.refTime.trim() !== '');
-        if (!seconds) return;
-        try {
-          const est = E.estimate(ans.refMeters, seconds);
-          const [fast, slow] = E.easyPace(est.vdot);
-          result.append(
-            h('div', {}, h('small', {}, 'Tu umbral'), h('b', {}, `${E.formatPace(est.threshold)}`), h('small', {}, 'min/km')),
-            h('div', {}, h('small', {}, 'Tu ritmo fácil'), h('b', {}, `${E.formatPace(fast)}–${E.formatPace(slow)}`), h('small', {}, 'min/km'))
-          );
-        } catch (_) {
-          // Tiempo fuera de rango: no se muestra nada.
-        }
-      }
-      showResult();
-      return {
-        body: [
-          heading('¿Cuál es tu marca reciente?', 'Un tiempo en carrera o en un entrenamiento a tope. Con ella calculamos tus ritmos.'),
-          chips(
-            E.SUPPORTED_METERS.map((m) => ({ value: m, label: E.DISTANCE_LABELS[m] })),
-            ans.refMeters,
-            (v) => {
-              ans.refMeters = v;
-              if (ans.refSuggested) suggestReference();
-              persist();
-              render();
-            },
-            'Distancia de la marca'
-          ),
-          h('label', { class: 'time-field', for: 'ref-time' }, h('span', {}, 'Tiempo'), input),
-          suggested,
-          result,
-          h('button', { type: 'button', class: 'link-button', onclick: () => { suggestReference(); persist(); render(); } }, 'No la sé: usar la sugerida'),
-        ],
-        primary: { label: 'Continuar', onClick: next, disabled: !E.parseTime(ans.refTime) },
-      };
-    },
-  },
-  {
-    id: 'method',
-    progress: false,
-    render: () => ({
-      className: 'interstitial',
-      body: [
-        h('p', { class: 'eyebrow' }, 'Así funciona'),
-        h('h1', { class: 'q-title', id: 'screen-title' }, 'Entrena como ', h('em', {}, 'los noruegos.')),
-        h('ol', { class: 'method-steps' },
-          h('li', {}, h('b', {}, 'Mucho trote suave.'), ' La mayor parte de tu semana es fácil, a un ritmo cómodo.'),
-          h('li', {}, h('b', {}, 'Umbral a la intensidad justa.'), ' Intervalos controlados, con recuperación corta. Terminas con reserva, no reventado.'),
-          h('li', {}, h('b', {}, 'Una semana estable.'), ' El mismo volumen semana a semana. Mejoras por constancia, no por castigo.')),
-        h('p', { class: 'hint' }, isStarting()
-          ? 'Si estás empezando, partes con correr y caminar 3 días por semana, hasta correr 30 minutos seguidos.'
-          : 'Tus ritmos salen de la fórmula VDOT con tu marca: umbral y fácil, al segundo.'),
-      ],
-      primary: { label: 'Continuar', onClick: next },
-    }),
-  },
-  {
-    id: 'availableDays',
-    render: () => {
-      const ans = a();
-      const toggle = (d) => {
-        const set = new Set(ans.availableDays);
-        if (set.has(d)) set.delete(d);
-        else set.add(d);
-        ans.availableDays = [...set].sort((x, y) => x - y);
-        if (ans.maxSessions && ans.maxSessions > ans.availableDays.length) ans.maxSessions = ans.availableDays.length || null;
-        if (ans.longRunDay && !set.has(ans.longRunDay)) ans.longRunDay = null;
-        persist();
-        render();
-      };
-      return {
-        body: [
-          heading('¿Qué días puedes correr?', isStarting() ? 'Elige al menos 3: el plan deja un día libre entre salidas.' : 'Marca todos los que tengas disponibles.'),
-          h('div', { class: 'weekdays', role: 'group', 'aria-labelledby': 'screen-title' },
-            DAY_NAMES.map((name, i) =>
-              h('button', {
-                type: 'button',
-                class: `weekday${ans.availableDays.includes(i + 1) ? ' is-selected' : ''}`,
-                'aria-pressed': ans.availableDays.includes(i + 1) ? 'true' : 'false',
-                'aria-label': name,
-                onclick: () => toggle(i + 1),
-              }, h('span', { 'aria-hidden': 'true' }, DAY_SHORT[i])))),
-        ],
-        primary: { label: 'Continuar', onClick: next, disabled: !ans.availableDays.length },
-      };
-    },
-  },
-  {
-    id: 'maxSessions',
-    when: (ans) => !isStarting(ans) && ans.availableDays.length > 1,
-    render: () => {
-      const ans = a();
-      const n = ans.availableDays.length;
-      if (!ans.maxSessions) ans.maxSessions = Math.min(n, Math.max(ans.currentDays || 3, 2));
-      return {
-        body: [
-          heading('¿Cuántas salidas quieres como máximo?', `Tienes ${n} días disponibles.`),
-          chips(
-            Array.from({ length: n }, (_, i) => ({ value: i + 1, label: String(i + 1) })),
-            ans.maxSessions,
-            (v) => {
-              ans.maxSessions = v;
-              persist();
-              window.setTimeout(next, motion.matches ? 0 : 220);
-              render();
-            },
-            'Salidas por semana'
-          ),
-          level() === 'base' && h('p', { class: 'hint' }, 'En tu nivel, el plan nunca pone más salidas de las que ya haces.'),
-        ],
-      };
-    },
-  },
-  {
-    id: 'longRunDay',
-    when: (ans) => {
-      const lv = level(ans);
-      return (lv === 'method' || lv === 'volume') && Math.min(ans.maxSessions || 0, ans.availableDays.length) >= 3;
-    },
-    render: () => ({
-      body: [
-        heading('¿Qué día prefieres para la salida larga?'),
-        choiceList(
-          [
-            ...a().availableDays.map((d) => ({ value: d, label: DAY_NAMES[d - 1] })),
-            { value: 0, label: 'Me da igual', sub: 'Va el domingo o el sábado si están libres' },
-          ],
-          a().longRunDay,
-          (v) => (a().longRunDay = v)
-        ),
-      ],
-    }),
-  },
-  {
-    id: 'raceDate',
-    when: (ans) => isRace(ans),
-    render: () => {
-      const ans = a();
-      const today = new Date();
-      const min = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7).toISOString().slice(0, 10);
-      const info = h('p', { class: 'hint', 'aria-live': 'polite' });
-      const show = () => {
-        const w = weeksUntil(ans.raceDate);
-        info.textContent = w ? `Faltan ${w} semanas. Tu plan va por fases hasta ese día.` : '';
-      };
-      show();
-      return {
-        body: [
-          heading('¿Cuándo es tu carrera?', 'En la app el plan termina la semana de la carrera.'),
-          h('label', { class: 'time-field', for: 'race-date' }, h('span', {}, 'Fecha'),
-            h('input', {
-              class: 'time-input',
-              id: 'race-date',
-              type: 'date',
-              min,
-              value: ans.raceDate,
-              oninput: (event) => {
-                ans.raceDate = event.target.value;
-                ans.noRaceDate = false;
-                show();
-                persist();
-                render();
-              },
-            })),
-          info,
-          h('button', { type: 'button', class: 'link-button', onclick: () => { ans.raceDate = ''; ans.noRaceDate = true; persist(); next(); } }, 'Todavía no tengo fecha'),
-        ],
-        primary: { label: 'Continuar', onClick: next, disabled: !ans.raceDate },
-      };
-    },
-  },
-  {
-    id: 'watch',
-    render: () => ({
-      body: [
-        heading('¿Con qué sales a correr?'),
-        choiceList(
-          [
-            { value: 'apple', label: 'Con Apple Watch' },
-            { value: 'phone', label: 'Solo con el teléfono' },
-            { value: 'other', label: 'Con otro reloj' },
-          ],
-          a().watch,
-          (v) => (a().watch = v)
-        ),
-      ],
-    }),
-  },
-  {
-    id: 'loading',
-    progress: false,
-    noBack: true,
-    render: () => {
-      const items = [
-        'Leyendo tus respuestas',
-        isStarting() ? 'Preparando tu primera semana' : 'Calculando tu umbral y tu ritmo fácil',
-        'Repartiendo tu semana',
-        'Dejando días fáciles alrededor de los exigentes',
-      ];
-      const list = h('ul', { class: 'loading-list' }, items.map((t) => h('li', {}, t)));
-      const steps = [...list.children];
-      const delay = motion.matches ? 250 : 700;
-      steps.forEach((li, i) => window.setTimeout(() => li.classList.add('is-done'), delay * (i + 1)));
-      window.clearTimeout(loadingTimer);
-      loadingTimer = window.setTimeout(next, delay * (items.length + 1));
-      return {
-        className: 'loading',
-        body: [h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('h1', { class: 'q-title', id: 'screen-title' }, 'Creando tu plan'), list],
-      };
-    },
-  },
-  { id: 'result', progress: false, render: renderResult },
-  { id: 'paywall', progress: false, render: renderPaywall },
+const header = (eyebrow, title, lead) => [
+  eyebrow && h('p', { class: 'eyebrow' }, eyebrow),
+  h('h1', { id: 'titulo' }, title),
+  lead && h('p', { class: 'lead' }, lead),
 ];
 
-// ---- Plan ----
+function row({ label, sub, icon, checked, multi, onClick }) {
+  return h('li', {},
+    h('button', { type: 'button', class: 'row', role: multi ? 'checkbox' : 'radio', 'aria-checked': String(!!checked), onclick: onClick },
+      icon && h('span', { class: 'icon' }, svg(icon)),
+      h('span', { class: 'row-text' },
+        h('span', { class: 'row-label' }, h('b', {}, label), sub && h('small', {}, sub)),
+        h('span', { class: 'mark', 'aria-hidden': 'true' }))));
+}
 
-function renderResult() {
-  const ans = a();
-  const week = E.buildWeek(engineAnswers());
-  const { ref } = week;
-  const [easyFast, easySlow] = E.easyPace(ref.est.vdot);
-  const target = goal();
-  const stats = [
-    h('div', { class: 'stat' }, h('small', {}, 'Umbral'), h('b', {}, E.formatPace(ref.est.threshold)), h('small', {}, 'min/km')),
-    h('div', { class: 'stat' }, h('small', {}, 'Ritmo fácil'), h('b', {}, `${E.formatPace(easyFast)}–${E.formatPace(easySlow)}`), h('small', {}, 'min/km')),
-  ];
-  if (GOAL_METERS[target] && GOAL_METERS[target] !== ref.meters && !isStarting()) {
-    const seconds = E.equivalentRaceSeconds(ref.est.vdot, GOAL_METERS[target]);
-    if (seconds) stats.push(h('div', { class: 'stat' }, h('small', {}, `Tu ${GOAL_LABELS[target]} hoy`), h('b', {}, E.formatDuration(seconds)), h('small', {}, 'estimado')));
+// Elegir una opción la marca y pasa sola a la siguiente pantalla, como en
+// las apps: menos toques, menos abandono.
+function singleChoice(items, key) {
+  return h('ul', { class: 'list', role: 'radiogroup', 'aria-labelledby': 'titulo' },
+    items.map((item) => row({
+      ...item,
+      checked: state.answers[key] === item.value,
+      onClick: () => {
+        state.answers[key] = item.value;
+        save();
+        render();
+        autoAdvance();
+      },
+    })));
+}
+
+let advanceTimer = 0;
+function autoAdvance() {
+  window.clearTimeout(advanceTimer);
+  advanceTimer = window.setTimeout(next, reduceMotion() ? 0 : 280);
+}
+
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function weeksUntil(date) {
+  if (!date) return null;
+  const d = new Date(`${date}T12:00:00`);
+  const days = (d - Date.now()) / 86400000;
+  return Number.isFinite(days) && days > 0 ? Math.ceil(days / 7) : null;
+}
+
+function dateText(date) {
+  const d = new Date(`${date}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// Ritmos de umbral y fácil con las mismas fórmulas de la app (engine.js).
+function paces(ans = state.answers) {
+  const seconds = !isStarting(ans) && !ans.refUnknown ? E.parseTime(ans.refTime) : null;
+  if (!seconds) return null;
+  try {
+    const est = E.estimate(ans.refMeters, seconds);
+    const [fast, slow] = E.easyPace(est.vdot);
+    const goal = goalOf(ans);
+    const target = goal && goal.meters && goal.meters !== ans.refMeters ? E.equivalentRaceSeconds(est.vdot, goal.meters) : null;
+    return { est, threshold: E.formatPace(est.threshold), easy: `${E.formatPace(fast)}–${E.formatPace(slow)}`, target, goal };
+  } catch (_) {
+    return null;
   }
-
-  const sessions = week.sessions.filter((s) => s.session).length;
-  const summary = isRace()
-    ? `Nivel ${E.LEVEL_NAMES[week.level]} · Plan por fases hasta tu carrera`
-    : `Nivel ${E.LEVEL_NAMES[week.level]} · ${sessions} ${sessions === 1 ? 'salida' : 'salidas'} · ${minutesLabel(Math.round(week.totalSeconds / 60))} por semana`;
-
-  const body = [
-    h('p', { class: 'eyebrow' }, 'Tu plan está listo'),
-    h('h1', { class: 'q-title', id: 'screen-title' }, isRace() ? `Rumbo a tu ${GOAL_LABELS[target]}` : 'Tu semana de ', !isRace() && h('em', {}, 'entrenamiento.')),
-    h('p', { class: 'q-sub' }, summary),
-    !isStarting() && h('div', { class: 'stats' }, stats),
-    !isStarting() && ref.suggested && h('p', { class: 'hint' }, 'Ritmos con la marca sugerida para tu nivel. En la app puedes corregirla.'),
-    !isStarting() && !ref.suggested && h('p', { class: 'hint' }, `Calculado con tu ${E.DISTANCE_LABELS[ref.meters]} en ${E.formatDuration(ref.seconds)}.`),
-  ];
-
-  if (isRace()) {
-    const w = weeksUntil(ans.raceDate);
-    body.push(
-      h('ol', { class: 'phases', 'aria-label': 'Fases del plan' },
-        ['Base', 'Construcción', 'Específica', 'Reducción final', 'Carrera'].map((p) => h('li', {}, p))),
-      h('p', { class: 'hint' }, `${w ? `${w} semanas hasta tu carrera. ` : ''}El total y la salida larga suben por separado, con una semana de descarga cada 4. En la fase específica practicas tu ritmo de carrera.`)
-    );
-  } else {
-    if (week.level === 'start') {
-      body.push(h('p', { class: 'week-note' }, h('b', {}, `Semana 1 de ${E.C25K_WEEKS}.`), ' Cada semana corres un poco más, hasta correr 30 minutos seguidos.'));
-    }
-    body.push(
-      h('ol', { class: 'week', 'aria-label': 'Semana tipo' },
-        week.sessions.map(({ weekday, session }) =>
-          h('li', { class: `day day-${session ? session.kind : 'rest'}` },
-            h('span', { class: 'day-name' }, DAY_SHORT[weekday - 1]),
-            h('div', { class: 'day-body' },
-              h('b', {}, session ? session.title : 'Descanso'),
-              session && h('small', {}, session.detail)))))
-    );
-  }
-
-  body.push(
-    h('div', { class: 'locked' },
-      h('p', {}, h('b', {}, 'Con KipZone Pro'), ' sigues este plan en la app, semana a semana, y cada sesión te guía tramo por tramo',
-        ans.watch === 'apple' ? ', también desde tu Apple Watch.' : '.')),
-    h('p', { class: 'disclaimer' }, 'Plan orientativo. No es una recomendación deportiva validada ni reemplaza a un profesional.')
-  );
-
-  track('funnel_plan_shown', { level: week.level, goal: target });
-  return {
-    className: 'result',
-    body,
-    primary: { label: 'Activar mi plan', onClick: next },
-  };
 }
 
 function platform() {
@@ -648,172 +225,503 @@ function platform() {
   return 'desktop';
 }
 
-function storeButton(kind, primary) {
-  const ios = kind === 'ios';
-  return h('a', {
-    class: `button ${primary ? 'primary' : 'secondary'} store`,
-    href: ios ? CONFIG.appStore : CONFIG.googlePlay,
-    onclick: () => track('funnel_store_click', { store: ios ? 'app_store' : 'google_play' }),
-  }, h('span', {}, h('small', {}, 'Descargar en'), h('b', {}, ios ? 'App Store' : 'Google Play')));
+// =====================================================================
+// 5. LAS PANTALLAS, EN ORDEN
+// =====================================================================
+// kind: 'cover' portada · 'question' pregunta (cuenta en la barra) ·
+// 'value' pantalla de valor · 'loading' · 'paywall' pago.
+// when: solo aparece si se cumple la condición.
+
+const SCREENS = [
+  {
+    id: 'cover',
+    kind: 'cover',
+    render: () => ({
+      body: [
+        h('figure', { class: 'cover-art' }, h('img', { src: 'assets/corredores.webp?v=1', width: 941, height: 1672, alt: '', fetchpriority: 'high' })),
+        h('div', { class: 'cover-copy' },
+          h('p', { class: 'eyebrow' }, 'KipZone Coaching'),
+          h('h1', { id: 'titulo' }, 'Conquista tu ciudad ', h('span', {}, 'corriendo.')),
+          h('p', { class: 'lead' }, 'Tu plan con el método noruego, a tu medida. Seis preguntas y lo armamos.'),
+          hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); forget(); render(); } }, 'Empezar de cero')),
+      ],
+      cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Empezar', onClick: () => (hasProgress() ? go(resumeStep()) : next()) },
+      note: 'Toma 1 minuto · Gratis',
+    }),
+  },
+  {
+    id: 'goal',
+    kind: 'question',
+    render: () => ({
+      body: [
+        header('Tu objetivo', '¿Cuál es tu objetivo?'),
+        singleChoice(GOALS, 'goal'),
+        h('p', { class: 'note' }, 'En la app también puedes preparar un maratón.'),
+      ],
+    }),
+  },
+  {
+    id: 'level',
+    kind: 'question',
+    render: () => ({ body: [header('Tu nivel', '¿Cuál es tu nivel actual?'), singleChoice(LEVELS, 'level')] }),
+  },
+  {
+    id: 'method',
+    kind: 'value',
+    render: () => ({
+      className: 'value',
+      body: [
+        header('El método', 'Entrena como los noruegos.'),
+        h('div', { class: 'hero-stat' },
+          h('p', {}, 'Tu plan se basa en el método noruego'),
+          h('b', {}, 'Desarrollado por Marius Bakken y usado por corredores de élite.')),
+        h('ul', { class: 'features' },
+          feature('waves', 'Mucho trote suave', 'La mayor parte de tu semana es cómoda, a un ritmo en el que puedes conversar.'),
+          feature('target', 'Umbral a la intensidad justa', 'Intervalos controlados que terminas con reserva, no reventado.'),
+          feature('bars', 'Una semana estable', 'El mismo volumen semana a semana. Mejoras por constancia.')),
+        h('details', { class: 'sources' },
+          h('summary', {}, 'Ver fuentes'),
+          h('ul', {},
+            h('li', {}, h('a', { href: 'https://www.mariusbakken.com/the-norwegian-model.html', rel: 'noopener', target: '_blank' }, 'Marius Bakken · el modelo noruego')),
+            h('li', {}, h('a', { href: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10000870/', rel: 'noopener', target: '_blank' }, 'Casado y otros (2023) · entrenamiento de corredores de élite')))),
+      ],
+      cta: { label: 'Continuar', onClick: next },
+    }),
+  },
+  {
+    id: 'days',
+    kind: 'question',
+    render: () => ({
+      body: [
+        header('Tu semana', '¿Cuántos días corres por semana?', 'Hoy, en una semana normal.'),
+        h('div', { class: 'segments', role: 'radiogroup', 'aria-labelledby': 'titulo' },
+          [0, 1, 2, 3, 4, 5, 6, 7].map((n) => h('button', {
+            type: 'button',
+            class: 'segment',
+            role: 'radio',
+            'aria-checked': String(state.answers.days === n),
+            'aria-label': n === 1 ? '1 día' : `${n} días`,
+            onclick: () => { state.answers.days = n; save(); render(); autoAdvance(); },
+          }, String(n)))),
+        h('p', { class: 'note' }, state.answers.days === 0 ? 'Perfecto: el plan empieza alternando correr y caminar.' : ''),
+      ],
+    }),
+  },
+  {
+    id: 'race',
+    kind: 'question',
+    render: () => {
+      const ans = state.answers;
+      const min = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      const weeks = weeksUntil(ans.raceDate);
+      return {
+        body: [
+          header('Tu carrera', '¿Tienes una carrera en mente?'),
+          h('ul', { class: 'list', role: 'radiogroup', 'aria-labelledby': 'titulo' },
+            row({ label: 'Sí, tengo fecha', icon: 'calendar', checked: ans.hasRace === 'yes', onClick: () => { ans.hasRace = 'yes'; save(); render(); document.getElementById('fecha')?.focus(); } }),
+            row({ label: 'Todavía no', icon: 'shoe', checked: ans.hasRace === 'no', onClick: () => { ans.hasRace = 'no'; ans.raceDate = ''; save(); render(); autoAdvance(); } })),
+          ans.hasRace === 'yes' && h('label', { class: 'field', for: 'fecha' },
+            h('span', {}, 'Fecha de la carrera'),
+            h('input', { class: 'input', id: 'fecha', type: 'date', min, value: ans.raceDate, oninput: (e) => { ans.raceDate = e.target.value; save(); updateRace(); } })),
+          h('p', { class: 'note', 'data-race-note': '' }, raceNote()),
+        ],
+        cta: ans.hasRace === 'yes' ? { label: 'Continuar', onClick: next, disabled: !weeks } : null,
+      };
+    },
+  },
+  {
+    id: 'time',
+    kind: 'question',
+    when: (ans) => !isStarting(ans),
+    render: () => {
+      const ans = state.answers;
+      const result = paces();
+      const invalid = ans.refTime.trim() !== '' && !E.parseTime(ans.refTime);
+      return {
+        body: [
+          header('Tu ritmo', '¿Cuál es tu tiempo reciente?', 'En una carrera o un entrenamiento a tope. Con él calculamos tus ritmos.'),
+          h('div', { class: 'pills', role: 'radiogroup', 'aria-label': 'Distancia' },
+            E.SUPPORTED_METERS.map((m) => h('button', {
+              type: 'button',
+              class: 'pill',
+              role: 'radio',
+              'aria-checked': String(ans.refMeters === m),
+              onclick: () => { ans.refMeters = m; ans.refUnknown = false; save(); render(); },
+            }, E.DISTANCE_LABELS[m]))),
+          h('label', { class: 'field', for: 'tiempo' },
+            h('span', {}, 'Tiempo'),
+            h('input', {
+              class: `input${invalid ? ' is-invalid' : ''}`,
+              id: 'tiempo',
+              type: 'text',
+              inputmode: 'numeric',
+              autocomplete: 'off',
+              placeholder: ans.refMeters > 10000 ? '1:45:00' : '25:00',
+              value: ans.refTime,
+              oninput: (e) => { ans.refTime = e.target.value; ans.refUnknown = false; save(); updateTime(); },
+            })),
+          h('div', { class: 'metrics', 'data-metrics': '' }, result && metricsFor(result)),
+          h('button', { type: 'button', class: 'text-button', onclick: () => { ans.refUnknown = true; ans.refTime = ''; save(); next(); } }, 'No lo sé'),
+        ],
+        cta: { label: 'Continuar', onClick: next, disabled: !E.parseTime(ans.refTime) },
+      };
+    },
+  },
+  {
+    id: 'struggles',
+    kind: 'question',
+    render: () => {
+      const ans = state.answers;
+      const toggle = (value) => {
+        const set = new Set(ans.struggles);
+        if (value === 'none') {
+          ans.struggles = set.has('none') ? [] : ['none'];
+        } else {
+          set.delete('none');
+          if (set.has(value)) set.delete(value);
+          else set.add(value);
+          ans.struggles = [...set];
+        }
+        save();
+        render();
+      };
+      return {
+        body: [
+          header('Tu experiencia', '¿Qué te costaba de tus planes anteriores?', 'Elige todas las que quieras.'),
+          h('ul', { class: 'list', role: 'group', 'aria-labelledby': 'titulo' },
+            STRUGGLES.map((s) => row({ ...s, multi: true, checked: ans.struggles.includes(s.value), onClick: () => toggle(s.value) }))),
+        ],
+        cta: { label: 'Continuar', onClick: next, disabled: !ans.struggles.length },
+      };
+    },
+  },
+  {
+    id: 'how',
+    kind: 'value',
+    render: () => {
+      const s = new Set(state.answers.struggles);
+      return {
+        className: 'value',
+        body: [
+          header('Cómo funciona', 'Un plan que te dice qué hacer cada día.'),
+          h('ul', { class: 'features' },
+            feature('person', 'Hecho a tu medida', 'Según tu objetivo, tu nivel y los días que tienes. Ningún nivel queda fuera.', s.has('consistency') || s.has('none')),
+            feature('gauge', 'El ritmo de cada sesión', 'Cuánto correr suave y a qué ritmo hacer el umbral, al segundo. Sin adivinar.', s.has('pace') || s.has('plateau')),
+            feature('battery', 'Esfuerzo bien dosificado', 'Días suaves alrededor de los exigentes, para que llegues con energía a cada sesión.', s.has('tired')),
+            feature('watch', 'Guía en tu reloj', 'Cada sesión llega a tu Apple Watch con alertas de ritmo en cada tramo.')),
+        ],
+        cta: { label: 'Continuar', onClick: next },
+      };
+    },
+  },
+  {
+    id: 'proof',
+    kind: 'value',
+    render: () => {
+      const empty = !PROOF.stats.length && !PROOF.testimonials.length;
+      return {
+        className: 'value',
+        body: [
+          header('Comunidad KipZone', 'Corredores que ya salen a conquistar.'),
+          PROOF.stats.length > 0 && h('div', { class: 'stats-row' }, PROOF.stats.map((s) => h('div', { class: 'metric is-accent' }, h('b', {}, s.value), h('span', {}, s.label)))),
+          PROOF.testimonials.length > 0 && h('ul', { class: 'testimonials' }, PROOF.testimonials.map((t) =>
+            h('li', { class: 'testimonial' }, h('blockquote', {}, `«${t.quote}»`), h('footer', {}, t.name, t.detail ? ` · ${t.detail}` : '')))),
+          empty && [
+            h('div', { class: 'placeholder', role: 'note' }, h('b', {}, 'Espacio para números reales'), h('p', {}, 'Ej.: corredores activos o kilómetros conquistados. Se completa en PROOF.stats, en plan/plan.js.')),
+            h('div', { class: 'placeholder', role: 'note' }, h('b', {}, 'Espacio para testimonios reales'), h('p', {}, 'Frases textuales de usuarios, con su permiso. Se completa en PROOF.testimonials, en plan/plan.js.')),
+          ],
+        ],
+        cta: { label: 'Continuar', onClick: next },
+      };
+    },
+  },
+  {
+    id: 'loading',
+    kind: 'loading',
+    render: () => {
+      const text = h('p', { 'aria-live': 'polite' }, 'Leyendo tus respuestas');
+      const lines = ['Leyendo tus respuestas', paces() ? 'Calculando tus ritmos' : 'Eligiendo tu punto de partida', 'Preparando tu plan'];
+      const step = reduceMotion() ? 300 : 800;
+      lines.forEach((line, i) => window.setTimeout(() => { if (state.step === 'loading') text.textContent = line; }, step * i));
+      window.clearTimeout(advanceTimer);
+      advanceTimer = window.setTimeout(next, step * lines.length);
+      const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      ring.setAttribute('class', 'ring');
+      ring.setAttribute('viewBox', '0 0 72 72');
+      ring.setAttribute('aria-hidden', 'true');
+      ring.innerHTML = '<circle class="track" cx="36" cy="36" r="32"/><circle class="fill" cx="36" cy="36" r="32"/>';
+      return { className: 'loading', body: [ring, h('h1', { id: 'titulo' }, 'Creando tu plan'), text] };
+    },
+  },
+  {
+    id: 'summary',
+    kind: 'value',
+    render: () => {
+      const ans = state.answers;
+      const goal = goalOf();
+      const result = paces();
+      const weeks = ans.hasRace === 'yes' ? weeksUntil(ans.raceDate) : null;
+      return {
+        className: 'value',
+        body: [
+          header('Tu punto de partida', 'Tu plan está listo para empezar.'),
+          h('div', { class: 'metrics' },
+            metric('Objetivo', goal ? capital(goal.short) : '—'),
+            metric('Días por semana', ans.days === 0 ? 'Desde cero' : String(ans.days ?? '—')),
+            weeks && metric('Tu carrera', `${weeks} semanas`),
+            result && metricsFor(result)),
+          h('p', { class: 'note' }, result
+            ? `Calculado con tu ${E.DISTANCE_LABELS[ans.refMeters]} en ${ans.refTime}.`
+            : isStarting() ? 'Empiezas alternando correr y caminar, hasta correr 30 minutos seguidos.' : 'Tus ritmos se calculan en la app, con tu marca o una sugerida para tu nivel.'),
+          h('p', { class: 'note' }, 'En la app ajustas los últimos detalles de tu semana y empiezas.'),
+        ],
+        cta: { label: 'Activar mi plan', onClick: next },
+      };
+    },
+  },
+  { id: 'paywall', kind: 'paywall', render: renderPaywall },
+];
+
+function feature(icon, title, text, highlight = false) {
+  return h('li', { class: `feature${highlight ? ' is-highlight' : ''}` },
+    h('span', { class: 'feature-icon' }, svg(icon)),
+    h('div', {}, h('b', {}, title), h('p', {}, text)));
+}
+
+function metric(label, value, unit, accent) {
+  return h('div', { class: `metric${accent ? ' is-accent' : ''}` }, h('small', {}, label), h('b', {}, value), unit && h('span', {}, unit));
+}
+
+function metricsFor(r) {
+  return [
+    metric('Tu umbral', r.threshold, 'min/km', true),
+    metric('Tu ritmo suave', r.easy, 'min/km', true),
+    r.target && metric(`Tu ${r.goal.short} hoy`, E.formatDuration(r.target), 'estimado'),
+  ];
+}
+
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+function raceNote() {
+  const weeks = weeksUntil(state.answers.raceDate);
+  return weeks ? `Faltan ${weeks} semanas. Tu plan llega justo a ese día.` : '';
+}
+
+// Actualiza el aviso y el botón al elegir la fecha, sin redibujar el campo.
+function updateRace() {
+  const note = document.querySelector('[data-race-note]');
+  const button = document.querySelector('.actions .cta');
+  if (note) note.textContent = raceNote();
+  if (button) button.disabled = !weeksUntil(state.answers.raceDate);
+}
+
+// Actualiza solo los ritmos mientras se escribe, sin redibujar el campo.
+function updateTime() {
+  const box = document.querySelector('[data-metrics]');
+  const input = document.getElementById('tiempo');
+  const button = document.querySelector('.actions .cta');
+  const ok = E.parseTime(state.answers.refTime);
+  const result = paces();
+  if (box) box.replaceChildren(...(result ? metricsFor(result).filter(Boolean) : []));
+  if (input) input.classList.toggle('is-invalid', state.answers.refTime.trim() !== '' && !ok);
+  if (button) button.disabled = !ok;
 }
 
 function renderPaywall() {
-  const ans = a();
-  const lv = level();
+  const ans = state.answers;
   const os = platform();
-  const showWatch = ans.watch === 'apple' || os === 'ios';
-  const engine = engineAnswers();
+  const goal = goalOf();
+  track('embudo_pago_visto', { objetivo: ans.goal, nivel: ans.level });
 
-  const benefits = [
-    { title: 'KipZone Coaching con el método noruego', sub: 'Tu plan completo: Mi objetivo, Mi plan con calendario semanal y sesiones, Encuentra tu Umbral y Resultados y progreso.' },
-    showWatch && { title: 'Tu plan en el Apple Watch', sub: 'Cada sesión se carga en la app Entrenamiento con sus tramos y la alerta de ritmo de cada uno (iOS 17 o superior). Y tus corridas del reloj llegan solas a KipZone.' },
-    { title: 'Arenas premium y ranking de tu zona', sub: 'Dentro de las arenas, tus vueltas suman durante la temporada del mes y compites en el ranking.' },
-    { title: 'Social Runs recurrentes', sub: 'Crea corridas que se repiten para tu grupo.' },
-  ].filter(Boolean);
+  const storeLink = (kind, secondary) => h('a', {
+    class: `cta${secondary ? ' cta-secondary' : ''}`,
+    href: kind === 'ios' ? APP_STORE : GOOGLE_PLAY,
+    onclick: () => track('embudo_tienda_click', { tienda: kind === 'ios' ? 'app_store' : 'google_play' }),
+  }, svg(kind === 'ios' ? 'apple' : 'android'), kind === 'ios' ? 'Descargar en App Store' : 'Descargar en Google Play');
 
-  const plans = [
-    { id: 'annual', title: 'Anual', price: CONFIG.prices.annual, tag: 'Recomendado' },
-    { id: 'monthly', title: 'Mensual', price: CONFIG.prices.monthly, tag: 'Sin permanencia' },
-  ];
+  let buttons;
+  if (CHECKOUT_URL) buttons = h('a', { class: 'cta', href: CHECKOUT_URL, onclick: () => track('embudo_pago_click') }, 'Activar KipZone Pro');
+  else if (os === 'desktop') buttons = h('div', { class: 'cta-row' }, storeLink('ios'), storeLink('android', true));
+  else buttons = [storeLink(os), h('p', { class: 'actions-note' }, 'Activas Pro dentro de la app · Cancela cuando quieras')];
 
-  const answersSummary = [
-    ['Objetivo', ans.purpose === 'distance' ? `Mejorar ${GOAL_LABELS[ans.distance]}` : ans.purpose === 'wellbeing' ? 'Correr con constancia' : 'Volver a correr'],
-    ['Nivel', { starting: 'Estoy empezando', regular: 'Corro con regularidad', experienced: 'Tengo experiencia' }[ans.experience]],
-    !isStarting() && ['Días que corres ahora', String(ans.currentDays)],
-    !isStarting() && ['Minutos por semana', String(ans.minutes)],
-    !isStarting() && ['Marca reciente', `${E.DISTANCE_LABELS[ans.refMeters]} en ${ans.refTime}`],
-    ['Días disponibles', engine.availableDays.map((d) => DAY_SHORT[d - 1]).join(', ')],
-    !isStarting() && ['Salidas máximas', String(engine.maxSessions)],
-    ans.longRunDay && ['Salida larga', DAY_NAMES[ans.longRunDay - 1]],
-    isRace() && ans.raceDate && ['Carrera', new Date(`${ans.raceDate}T12:00:00`).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })],
-  ].filter(Boolean);
-
-  let cta;
-  if (CONFIG.checkoutUrl) {
-    cta = h('a', { class: 'button primary', href: CONFIG.checkoutUrl, onclick: () => track('funnel_checkout_click') }, 'Activar KipZone Pro');
-  } else if (os === 'desktop') {
-    cta = h('div', { class: 'store-row' }, storeButton('ios', true), storeButton('android', false));
-  } else {
-    cta = storeButton(os, true);
-  }
-
-  track('funnel_paywall_shown', { level: lv });
+  const summary = [
+    ['Objetivo', goal ? goal.label : ''],
+    ['Nivel', LEVELS.find((l) => l.value === ans.level)?.label],
+    ['Días que corres', ans.days != null ? String(ans.days) : ''],
+    ['Carrera', ans.hasRace === 'yes' ? dateText(ans.raceDate) : 'Sin fecha'],
+    !isStarting() && ['Tiempo reciente', ans.refUnknown || !ans.refTime ? 'No lo sé' : `${E.DISTANCE_LABELS[ans.refMeters]} en ${ans.refTime}`],
+  ].filter((x) => x && x[1]);
 
   return {
     className: 'paywall',
     body: [
-      h('p', { class: 'eyebrow' }, 'KipZone Pro'),
-      h('h1', { class: 'q-title', id: 'screen-title' }, 'Tu plan ', h('em', {}, E.LEVEL_NAMES[lv]), ' te espera.'),
-      h('p', { class: 'q-sub' }, 'Activa Pro en la app y entrena con tu plan desde hoy.'),
-      h('ul', { class: 'benefits' }, benefits.map((b) => h('li', {}, h('b', {}, b.title), h('small', {}, b.sub)))),
+      h('span', { class: 'pro-badge' }, 'KipZone Pro'),
+      h('h1', { id: 'titulo' }, goal && goal.meters ? `Tu plan para el ${goal.short}, completo.` : 'Tu plan, completo.'),
+      h('ul', { class: 'features' },
+        feature('target', 'Plan del método noruego', 'Adaptado a tu nivel y a tu meta: 5K, 10K, media maratón o maratón.'),
+        feature('zone', 'Tu Zona Dorada', 'Tu ritmo de umbral: la intensidad justa para mejorar sin pasarte.'),
+        feature('watch', 'Las sesiones, en tu Apple Watch', 'Llegan a la app Entrenamiento con alertas de ritmo. Necesitas iPhone con iOS 17 o superior.'),
+        feature('trophy', 'Arenas y ranking', 'Compite en las arenas y sube en el ranking de tu zona.')),
       h('div', { class: 'plans', role: 'list' },
-        plans.map((p) => h('div', { class: `plan plan-${p.id}`, role: 'listitem' },
-          h('span', { class: 'plan-tag' }, p.tag),
-          h('b', {}, p.title),
-          h('span', { class: 'plan-price' }, p.price || 'Precio en la tienda de tu país')))),
-      h('ol', { class: 'how' },
-        h('li', {}, h('b', {}, 'Descarga KipZone'), ' e inicia sesión.'),
-        h('li', {}, h('b', {}, 'Elige tu plan Pro'), ' en la app. Si tu cuenta es elegible, la tienda te muestra la prueba gratis antes de cobrar.'),
-        h('li', {}, h('b', {}, 'Abre Coaching y entra a Mi objetivo.'), ' Responde lo mismo que aquí. Tu plan queda listo.')),
+        h('div', { class: 'plan plan-annual', role: 'listitem' },
+          h('span', { class: 'plan-name' }, h('b', {}, 'Anual', h('span', { class: 'plan-tag' }, 'Recomendado')), h('small', {}, 'Un pago al año')),
+          h('span', { class: 'plan-price' }, PRICES.annual || 'Precio en la tienda')),
+        h('div', { class: 'plan', role: 'listitem' },
+          h('span', { class: 'plan-name' }, h('b', {}, 'Mensual'), h('small', {}, 'Sin permanencia')),
+          h('span', { class: 'plan-price' }, PRICES.monthly || 'Precio en la tienda'))),
+      h('ol', { class: 'steps' },
+        h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ' e inicia sesión.')),
+        h('li', {}, h('span', {}, h('b', {}, 'Activa Pro'), ' en la app. Si tu cuenta puede, la tienda te muestra la prueba gratis antes de cobrar.')),
+        h('li', {}, h('span', {}, h('b', {}, 'Entra a Coaching'), ' y responde Mi objetivo. Tu plan queda listo.'))),
       h('details', { class: 'answers' },
-        h('summary', {}, 'Tus respuestas para Mi objetivo'),
-        h('dl', {}, answersSummary.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))),
-      h('p', { class: 'legal' }, 'El cobro se hace con la App Store o Google Play, dentro de la app. La suscripción se renueva automáticamente al precio del plan elegido, salvo que la canceles al menos 24 horas antes del fin del período. Puedes gestionarla o cancelarla en los ajustes de tu cuenta de la tienda. ',
+        h('summary', {}, 'Tus respuestas'),
+        h('dl', {}, summary.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))),
+      h('p', { class: 'legal' },
+        'El pago se hace con la App Store o Google Play, dentro de la app. La suscripción se renueva sola al precio del plan, salvo que la canceles al menos 24 horas antes de que termine el período. Puedes cancelarla cuando quieras en los ajustes de tu cuenta de la tienda. ',
         h('a', { href: '/terms/' }, 'Términos'), ' · ', h('a', { href: '/privacy/' }, 'Privacidad')),
     ],
-    custom: cta,
-    note: 'Cancela cuando quieras',
+    custom: buttons,
   };
 }
 
-// ---- Navegación ----
-
-function visibleSteps() {
-  return STEPS.filter((s) => !s.when || s.when(a()));
+// Pantalla para ver tus propias respuestas: kipzone.run/plan/?ver=respuestas
+function renderSavedAnswers() {
+  let raw = null;
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY);
+  } catch (_) {
+    raw = null;
+  }
+  const data = raw ? JSON.parse(raw) : null;
+  return {
+    className: 'value',
+    body: [
+      header('Solo en este navegador', 'Respuestas guardadas'),
+      data
+        ? h('pre', { class: 'answers', style: 'padding:16px;white-space:pre-wrap;font-size:14px' }, JSON.stringify(data, null, 2))
+        : h('p', { class: 'lead' }, 'Este navegador no tiene respuestas guardadas.'),
+    ],
+    cta: data ? { label: 'Borrar respuestas', onClick: () => { forget(); window.location.href = './'; } } : { label: 'Ir al cuestionario', onClick: () => { window.location.href = './'; } },
+  };
 }
 
-function currentStep() {
-  return visibleSteps().find((s) => s.id === state.step) || STEPS[0];
+// =====================================================================
+// 6. NAVEGACIÓN
+// =====================================================================
+
+const screenEl = document.querySelector('[data-screen]');
+const actionsEl = document.querySelector('[data-actions]');
+const backEl = document.querySelector('[data-back]');
+const barTitle = document.querySelector('[data-bar-title]');
+const brandEl = document.querySelector('[data-brand]');
+const progressEl = document.querySelector('[data-progress]');
+
+let state = load();
+let goingBack = false;
+
+const active = () => SCREENS.filter((s) => !s.when || s.when(state.answers));
+const questions = () => active().filter((s) => s.kind === 'question');
+const current = () => active().find((s) => s.id === state.step) || SCREENS[0];
+
+function hasProgress() {
+  return Boolean(state.answers.goal);
+}
+
+// Al volver otro día: si ya respondió todo, va a donde quedó (resumen o
+// pago); si no, a la primera pregunta sin responder.
+function resumeStep() {
+  const pending = firstUnanswered();
+  if (pending !== 'summary') return pending;
+  return ['summary', 'paywall'].includes(savedStep) ? savedStep : 'summary';
+}
+
+function firstUnanswered() {
+  const a = state.answers;
+  const done = {
+    goal: !!a.goal,
+    level: !!a.level,
+    days: a.days != null,
+    race: a.hasRace === 'no' || (a.hasRace === 'yes' && weeksUntil(a.raceDate)),
+    time: a.refUnknown || !!E.parseTime(a.refTime),
+    struggles: a.struggles.length > 0,
+  };
+  const pending = questions().find((q) => !done[q.id]);
+  return pending ? pending.id : 'summary';
 }
 
 function next() {
-  const steps = visibleSteps();
-  const index = steps.findIndex((s) => s.id === state.step);
-  const target = steps[Math.min(index + 1, steps.length - 1)];
-  if (!target || target.id === state.step) return;
-  go(target.id, true);
+  const list = active();
+  const i = list.findIndex((s) => s.id === state.step);
+  const target = list[i + 1];
+  if (target) go(target.id);
 }
 
-function go(id, push) {
-  window.clearTimeout(loadingTimer);
+function go(id) {
+  window.clearTimeout(advanceTimer);
+  goingBack = false;
   state.step = id;
-  persist();
-  if (push) window.history.pushState({ step: id }, '', `#${id}`);
-  track('funnel_step', { step: id });
+  save();
+  window.history.pushState({ step: id }, '', `#${id}`);
+  track('embudo_paso', { paso: id });
   render();
-}
-
-function back() {
-  window.history.back();
 }
 
 window.addEventListener('popstate', (event) => {
-  let id = event.state?.step || window.location.hash.slice(1) || 'intro';
-  // Volver desde el plan no repite la animación de carga.
-  if (id === 'loading') id = state.step === 'result' ? 'watch' : 'result';
-  if (!visibleSteps().some((s) => s.id === id)) id = 'intro';
+  window.clearTimeout(advanceTimer);
+  let id = event.state?.step || 'cover';
+  // Volver no repite la animación de carga.
+  if (id === 'loading') id = state.step === 'summary' ? 'proof' : 'summary';
+  if (!active().some((s) => s.id === id)) id = 'cover';
+  goingBack = true;
   state.step = id;
-  persist();
+  save();
   render();
 });
 
+backEl.addEventListener('click', () => window.history.back());
+
 function render() {
-  const step = currentStep();
-  const view = step.render();
-  const steps = visibleSteps().filter((s) => s.progress !== false);
-  const index = steps.findIndex((s) => s.id === step.id);
-
-  document.body.dataset.step = step.id;
-  backButton.hidden = step.id === 'intro' || step.noBack;
-  progress.hidden = index < 0;
-  if (index >= 0) {
-    const value = Math.round(((index + 1) / (steps.length + 1)) * 100);
-    progress.firstElementChild.style.width = `${value}%`;
-    progress.setAttribute('aria-valuenow', String(value));
+  if (new URLSearchParams(window.location.search).get('ver') === 'respuestas') {
+    return paint({ kind: 'value', id: 'saved' }, renderSavedAnswers());
   }
+  const screen = current();
+  paint(screen, screen.render());
+}
 
-  screen.className = `screen ${view.className || 'question'}`;
-  screen.replaceChildren(...[view.body].flat().filter(Boolean));
+function paint(screen, view) {
+  document.body.dataset.kind = screen.kind;
+  document.body.dataset.step = screen.id;
 
-  actions.replaceChildren();
-  if (view.primary || view.custom) {
-    if (view.custom) actions.append(view.custom);
-    if (view.primary) {
-      actions.append(h('button', { type: 'button', class: 'button primary', disabled: view.primary.disabled, onclick: view.primary.onClick }, view.primary.label));
-    }
-    if (view.note) actions.append(h('p', { class: 'actions-note' }, view.note));
-    actions.hidden = false;
-  } else {
-    actions.hidden = true;
-  }
+  const qs = questions();
+  const index = qs.findIndex((q) => q.id === screen.id);
+  const done = index >= 0 ? index + 1 : qs.filter((q) => active().indexOf(q) < active().indexOf(screen)).length;
+  const showProgress = screen.kind === 'question' || screen.kind === 'value' && screen.id !== 'saved' && screen.id !== 'summary';
+  progressEl.hidden = !showProgress;
+  progressEl.firstElementChild.style.width = `${Math.round((done / qs.length) * 100)}%`;
+  progressEl.setAttribute('aria-valuenow', String(done));
+  progressEl.setAttribute('aria-valuemax', String(qs.length));
+  barTitle.hidden = index < 0;
+  barTitle.textContent = index >= 0 ? `${index + 1} de ${qs.length}` : '';
+  brandEl.hidden = index >= 0;
+  backEl.style.visibility = screen.kind === 'cover' || screen.kind === 'loading' || screen.id === 'saved' ? 'hidden' : 'visible';
 
-  const title = screen.querySelector('#screen-title');
-  document.title = `${title ? title.textContent : 'Crea tu plan'} | KipZone Coaching`;
+  screenEl.className = `screen ${view.className || screen.kind}${goingBack ? ' is-back' : ''}`;
+  screenEl.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
+
+  actionsEl.replaceChildren();
+  if (view.custom) actionsEl.append(...[view.custom].flat());
+  if (view.cta) actionsEl.append(h('button', { type: 'button', class: 'cta', disabled: view.cta.disabled, onclick: view.cta.onClick }, view.cta.label));
+  if (view.note) actionsEl.append(h('p', { class: 'actions-note' }, view.note));
+  actionsEl.hidden = !actionsEl.children.length;
+
+  const title = screenEl.querySelector('#titulo');
+  document.title = `${title ? title.textContent : 'Tu plan'} · KipZone`;
   window.scrollTo(0, 0);
-  if (document.activeElement && document.activeElement !== document.body && !screen.contains(document.activeElement)) {
-    screen.focus({ preventScroll: true });
-  }
 }
 
-backButton.addEventListener('click', back);
-
-// Al recargar a mitad de camino se retoma donde quedó (la carga no se repite).
-if (state.step === 'loading') state.step = 'result';
-if (!visibleSteps().some((s) => s.id === state.step)) state.step = 'intro';
-window.history.replaceState({ step: state.step }, '', `#${state.step}`);
-if (state.step !== 'intro') {
-  // Para que «volver» funcione después de recargar.
-  window.history.replaceState({ step: 'intro' }, '', '#intro');
-  window.history.pushState({ step: state.step }, '', `#${state.step}`);
-}
+// ---- Arranque ----
+// Quien vuelve siempre ve la portada, con «Seguir donde quedé».
+const savedStep = state.step === 'loading' ? 'summary' : state.step;
+state.step = 'cover';
+window.history.replaceState({ step: 'cover' }, '', window.location.search ? `${window.location.search}#cover` : '#cover');
 render();

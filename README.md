@@ -2,12 +2,24 @@
 
 Sitio estático publicado en `kipzone.run` y servido por Cloudflare.
 
-## Embudo de KipZone Pro
+## Embudo de KipZone Pro (`/plan/`)
 
-- `/plan/`: preguntas tipo onboarding (objetivo, nivel, minutos, marca, días), vista previa de la semana con los ritmos calculados y pantalla de pago de KipZone Pro.
-- `plan/engine.js` copia las reglas de la app (`kipzone-app`: `lib/zona_dorada/race_estimate.dart` y `lib/zona_dorada/training/level_plan.dart`). Si cambian en la app, hay que cambiarlas aquí.
-- Hoy Pro solo se paga dentro de la app (App Store o Google Play): el botón final lleva a la tienda. Precios y una futura dirección de pago web se configuran en `CONFIG`, al inicio de `plan/plan.js`.
-- Eventos de medición en `window.dataLayer`: `funnel_step`, `funnel_plan_shown`, `funnel_paywall_shown`, `funnel_store_click`.
+Una pregunta por pantalla, con estilo de app de Apple:
+
+1. Portada «Conquista tu ciudad corriendo».
+2. Seis preguntas: objetivo, nivel, días por semana, carrera en mente, tiempo reciente (no se pregunta a quien está empezando) y qué le costaba de planes anteriores.
+3. Pantallas de valor: el método noruego (con fuentes), cómo funciona (destaca lo que la persona marcó), prueba social y su punto de partida con ritmos.
+4. Pantalla de pago de KipZone Pro. El pago se hace en la app, así que el botón lleva a la App Store o Google Play.
+
+Qué se edita al inicio de `plan/plan.js`, sin tocar lo demás:
+
+- `PRICES`: precios tal como se quieren mostrar. En `null` dice «Precio en la tienda».
+- `PROOF`: números y testimonios **reales**. Vacío, la pantalla muestra un hueco amarillo marcado: llenarlo antes de publicar campañas.
+- `CHECKOUT_URL`: si algún día hay pago web.
+
+Las respuestas se guardan 30 días en el navegador de cada persona (`kipzone-embudo-v1`) y no se envían a ningún servidor. En `kipzone.run/plan/?ver=respuestas` se ven las de ese navegador.
+
+`plan/engine.js` calcula los ritmos con las fórmulas de la app (`kipzone-app`: `lib/zona_dorada/race_estimate.dart`). Si cambian allá, hay que cambiarlas aquí. `plan/assets/corredores.webp` viene de la rama `feat/cuestionario-plan-web`.
 
 ## Rutas para organizadores
 

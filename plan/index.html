@@ -3,39 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0c0a">
-  <meta name="description" content="Responde unas preguntas y mira tu semana de entrenamiento con el método noruego, con tus ritmos calculados. Gratis y sin crear cuenta.">
-  <title>Crea tu plan | KipZone Coaching</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Tu plan de running con el método noruego, a tu medida. Responde seis preguntas y empieza con KipZone.">
+  <title>Tu plan · KipZone</title>
   <link rel="canonical" href="https://kipzone.run/plan/">
-  <meta property="og:title" content="Crea tu plan con el método noruego | KipZone">
-  <meta property="og:description" content="Tu semana de entrenamiento con tus ritmos, en 2 minutos.">
+  <meta property="og:title" content="Conquista tu ciudad corriendo · KipZone">
+  <meta property="og:description" content="Tu plan con el método noruego, a tu medida.">
   <meta property="og:image" content="https://kipzone.run/assets/metodo-noruego-meta.webp">
   <link rel="icon" href="/favicon.ico?v=20260902-3" sizes="any">
   <link rel="apple-touch-icon" href="/favicon.png?v=20260902-3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&amp;family=DM+Sans:wght@400..800&display=swap">
-  <link rel="stylesheet" href="plan.css?v=1">
-  <script type="module" src="plan.js?v=1"></script>
+  <!-- En iPhone y Mac se usa la letra del sistema (San Francisco). Inter es el respaldo en Android y Windows. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="preload" as="image" href="assets/corredores.webp?v=1">
+  <link rel="stylesheet" href="plan.css?v=2">
+  <script type="module" src="plan.js?v=2"></script>
 </head>
-<body>
-  <div class="funnel" data-funnel>
-    <header class="funnel-bar">
-      <button class="back" type="button" data-back aria-label="Volver" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <a class="funnel-brand" href="/" aria-label="KipZone, inicio">
-        <img src="/assets/kipzone-wordmark.svg" width="766" height="192" alt="KipZone">
-      </a>
-      <div class="progress" data-progress role="progressbar" aria-label="Progreso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
-        <span></span>
+<body data-kind="cover">
+  <div class="funnel">
+    <header class="bar">
+      <div class="bar-row">
+        <button class="back" type="button" data-back aria-label="Volver">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <p class="bar-title" data-bar-title hidden></p>
+        <a class="bar-brand" href="/" data-brand aria-label="KipZone, inicio">
+          <img src="/assets/kipzone-wordmark.svg" width="766" height="192" alt="KipZone">
+        </a>
       </div>
+      <div class="progress" data-progress role="progressbar" aria-label="Progreso" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" hidden><span></span></div>
     </header>
 
-    <main class="screen" data-screen tabindex="-1" aria-live="polite">
-      <noscript>
-        <p class="noscript">Para crear tu plan necesitas activar JavaScript. También puedes <a href="/#descargar">descargar KipZone</a> y crearlo en la app.</p>
-      </noscript>
+    <main class="screen" data-screen tabindex="-1">
+      <noscript><p class="lead">Para responder necesitas activar JavaScript. También puedes <a href="/#descargar">descargar KipZone</a>.</p></noscript>
     </main>
 
     <footer class="actions" data-actions hidden></footer>
