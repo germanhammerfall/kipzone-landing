@@ -2,6 +2,41 @@
 
 Sitio estático publicado en `kipzone.run` y servido por Cloudflare.
 
+## Embudo de KipZone Pro (`/plan/`)
+
+Lo abre el botón «Quiero mejorar mi marca» de la portada. Una pantalla por paso, con estilo de app de Apple (21 páginas):
+
+1. Portada «Conquista tu ciudad corriendo».
+2. Las 13 preguntas de «Mi objetivo» de la app, en el mismo orden y con las mismas opciones: objetivo, nivel, días que corres, minutos por semana, volumen semanal (opcional), tirada más larga (opcional), salidas por semana, días disponibles, día de la salida larga (entre los disponibles), duración (1 a 26 semanas), fecha de inicio, fecha de carrera y marca reciente (con el valor sugerido por nivel de la app).
+3. Cuatro pantallas de confianza: el método (con fuentes), tu nivel (Inicio, Base, Método o Más volumen, con las reglas de la app), cómo funciona y prueba social.
+4. «Tu plan»: la semana tipo armada con el motor de la app (`plan/engine.js`), con ritmos de umbral y suave.
+5. Pago de KipZone Pro. El pago se hace en la app, así que el botón lleva a la App Store o Google Play.
+
+Qué se edita al inicio de `plan/plan.js`, sin tocar lo demás:
+
+- `PRICES`: precios tal como se quieren mostrar. En `null` dice «Precio en la tienda».
+- `PROOF`: números y testimonios **reales**. Hoy tiene dos reseñas (Coni y Matías, que probaron la app) y ningún número. Si no hubiera ninguno de los dos, la pantalla no se mostraría; con `/plan/?borrador` se ven los huecos que faltan.
+- `CHECKOUT_URL`: si algún día hay pago web.
+
+Las respuestas se guardan 30 días en el navegador de cada persona (`kipzone-embudo-v2`); en `kipzone.run/plan/?ver=respuestas` se ven las de ese navegador.
+
+### Respuestas en Firebase
+
+Además se copian en Firestore, en `plan_funnel_responses/{uid}` (`plan/firebase-respuestas.js`):
+
+- Cada visitante entra con una sesión **anónima** de Firebase (sin nombre, correo ni teléfono) y tiene un solo documento, que se actualiza a medida que avanza.
+- Se guarda: respuestas, último paso, si llegó al pago, si tocó la tienda, plataforma (ios/android/desktop), etiquetas `utm_*` del enlace y fechas.
+- Solo desde la primera respuesta, con una espera de 1,5 s entre envíos. Si falla, el embudo sigue igual.
+
+Para que funcione hay que hacer, fuera de este repo:
+
+1. Consola de Firebase → Authentication → Método de acceso → activar **Anónimo**.
+2. Copiar el bloque de `plan/firestore.plan-funnel.rules.proposed` en `firebase/firestore.rules` del repo `kipzone-app` y publicar las reglas **desde `main`**. Las reglas se probaron en el emulador: 22 casos (escribe solo su documento; no lee ni lista otros; no borra; rechaza campos y valores fuera de lista; una cuenta normal o una sesión anónima no ganan otros permisos).
+
+Las respuestas se ven en la consola de Firebase → Firestore → `plan_funnel_responses`.
+
+`plan/engine.js` calcula los ritmos con las fórmulas de la app (`kipzone-app`: `lib/zona_dorada/race_estimate.dart`). Si cambian allá, hay que cambiarlas aquí. `plan/assets/corredores.webp` viene de la rama `feat/cuestionario-plan-web`.
+
 ## Rutas para organizadores
 
 - `/organizadores/`: portada y próximos eventos cargados mediante `publicEventsFeed`.
@@ -22,5 +57,7 @@ node --check organizadores/perfil/dashboard.js
 node --check organizadores/crear/create.js
 node --check organizadores/editar/edit.js
 node --check eventos/detalle/event-detail.js
+node --check plan/engine.js
+node --check plan/plan.js
 git diff --check
 ```
