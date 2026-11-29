@@ -303,10 +303,21 @@ function suggestReference() {
   a.refSuggested = true;
 }
 
+// Un tiempo es posible si el ritmo queda entre 2:30 y 20:00 por kilómetro
+// (más rápido que eso no existe; más lento es caminar muy despacio).
+function timeProblem(ans = state.answers) {
+  const seconds = E.parseTime(ans.refTime);
+  if (!seconds) return 'Elige un tiempo.';
+  const pace = seconds / (ans.refMeters / 1000);
+  if (pace < 150) return `Revisa el tiempo: ${E.formatDuration(seconds)} es demasiado rápido para ${E.DISTANCE_LABELS[ans.refMeters]}.`;
+  if (pace > 1200) return `Revisa el tiempo: ${E.formatDuration(seconds)} es demasiado lento para ${E.DISTANCE_LABELS[ans.refMeters]}.`;
+  return '';
+}
+
 // Ritmos con las mismas fórmulas de la app (engine.js).
 function paces(ans = state.answers) {
   const seconds = E.parseTime(ans.refTime);
-  if (!seconds) return null;
+  if (!seconds || timeProblem(ans)) return null;
   try {
     const est = E.estimate(ans.refMeters, seconds);
     const [fast, slow] = E.easyPace(est.vdot);
@@ -734,10 +745,9 @@ const SCREENS = [
       const a = state.answers;
       if (!a.refTime || a.refSuggested) suggestReference();
       const result = paces();
-      const invalid = a.refTime.trim() !== '' && !E.parseTime(a.refTime);
       return {
         body: [
-          header('Tu ritmo', '¿Cuál es tu marca reciente?', 'Tu tiempo en una de estas distancias. Viene con un valor sugerido para tu nivel: cámbialo si sabes el tuyo.'),
+          header('Tu ritmo', '¿Cuál es tu marca reciente?', 'Elige la distancia y gira las ruedas hasta tu tiempo. Viene con un valor sugerido para tu nivel.'),
           h('div', { class: 'pills', role: 'radiogroup', 'aria-label': 'Distancia' },
             E.SUPPORTED_METERS.map((m) => h('button', {
               type: 'button',
@@ -746,21 +756,18 @@ const SCREENS = [
               'aria-checked': String(a.refMeters === m),
               onclick: () => { a.refMeters = m; if (a.refSuggested) suggestReference(); save(); render(); },
             }, E.DISTANCE_LABELS[m]))),
-          h('label', { class: 'field', for: 'tiempo' },
+          h('div', { class: 'field' },
             h('span', { 'data-time-label': '' }, a.refSuggested ? 'Tiempo sugerido' : 'Tu tiempo'),
-            h('input', {
-              class: `input${invalid ? ' is-invalid' : ''}`,
-              id: 'tiempo',
-              type: 'text',
-              inputmode: 'numeric',
-              autocomplete: 'off',
-              placeholder: a.refMeters > 10000 ? '1:45:00' : '25:00',
-              value: a.refTime,
-              oninput: (e) => { a.refTime = e.target.value; a.refSuggested = false; save(); updateTime(); },
+            timeWheels(a.refTime, (seconds) => {
+              a.refTime = E.formatDuration(seconds);
+              a.refSuggested = false;
+              save();
+              updateTime();
             })),
+          h('p', { class: 'note time-problem', role: 'alert', 'data-time-problem': '' }, a.refTime ? timeProblem() : ''),
           h('div', { class: 'metrics', 'data-metrics': '' }, result && metricsFor(result)),
         ],
-        cta: { label: 'Crear mi plan', onClick: () => { a.refConfirmed = true; next(); }, disabled: !E.parseTime(a.refTime) },
+        cta: { label: 'Crear mi plan', onClick: () => { a.refConfirmed = true; next(); }, disabled: !!timeProblem() },
       };
     },
   },
@@ -812,16 +819,79 @@ function raceNote(start) {
   return a.hasRace === 'yes' && weeks ? `Faltan ${weeks} semanas desde tu inicio.` : '';
 }
 
-// Actualiza solo los ritmos mientras se escribe, sin redibujar el campo.
+// ---- Ruedas para elegir un tiempo (horas, minutos, segundos) ----
+// En el celular el teclado numérico no trae «:», así que el tiempo se elige
+// girando tres ruedas, como el temporizador del iPhone. Funcionan con el
+// dedo, con la rueda del mouse, tocando un número o con las flechas.
+const WHEEL_ITEM = 44;
+
+function wheelColumn({ values, value, unit, label, onChange }) {
+  let index = Math.max(0, values.indexOf(value));
+  let ready = false;
+  let timer = 0;
+  const items = values.map((v, i) => h('div', {
+    class: `wheel-item${i === index ? ' is-selected' : ''}`,
+    role: 'option',
+    'aria-selected': String(i === index),
+    onclick: () => scrollTo(i, true),
+  }, String(v).padStart(unit === 'h' ? 1 : 2, '0')));
+  const col = h('div', { class: 'wheel', role: 'listbox', tabindex: '0', 'aria-label': label }, items);
+  function scrollTo(i, smooth) {
+    col.scrollTo({ top: i * WHEEL_ITEM, behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' });
+  }
+  function settle() {
+    const i = Math.min(values.length - 1, Math.max(0, Math.round(col.scrollTop / WHEEL_ITEM)));
+    if (i === index) return;
+    items[index].classList.remove('is-selected');
+    items[index].setAttribute('aria-selected', 'false');
+    index = i;
+    items[index].classList.add('is-selected');
+    items[index].setAttribute('aria-selected', 'true');
+    onChange(values[index]);
+  }
+  col.addEventListener('scroll', () => {
+    if (!ready) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(settle, 90);
+  }, { passive: true });
+  col.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      scrollTo(Math.min(values.length - 1, Math.max(0, index + (e.key === 'ArrowDown' ? 1 : -1))), true);
+    }
+  });
+  // Se ubica en el valor actual cuando ya está en pantalla.
+  window.requestAnimationFrame(() => {
+    scrollTo(index, false);
+    window.setTimeout(() => { ready = true; }, 60);
+  });
+  return h('div', { class: 'wheel-column' }, col, h('span', { class: 'wheel-unit', 'aria-hidden': 'true' }, unit));
+}
+
+function timeWheels(text, onChange) {
+  const total = E.parseTime(text) || 0;
+  const parts = { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60), s: total % 60 };
+  const range = (n) => Array.from({ length: n }, (_, i) => i);
+  const change = (key) => (v) => {
+    parts[key] = v;
+    onChange(parts.h * 3600 + parts.m * 60 + parts.s);
+  };
+  return h('div', { class: 'wheels' },
+    wheelColumn({ values: range(7), value: parts.h, unit: 'h', label: 'Horas', onChange: change('h') }),
+    wheelColumn({ values: range(60), value: parts.m, unit: 'min', label: 'Minutos', onChange: change('m') }),
+    wheelColumn({ values: range(60), value: parts.s, unit: 's', label: 'Segundos', onChange: change('s') }));
+}
+
+// Actualiza solo los ritmos mientras se elige el tiempo, sin redibujar las ruedas.
 function updateTime() {
   const box = document.querySelector('[data-metrics]');
-  const input = document.getElementById('tiempo');
   const button = document.querySelector('.actions .cta');
-  const ok = E.parseTime(state.answers.refTime);
+  const problem = timeProblem();
   const result = paces();
   if (box) box.replaceChildren(...(result ? metricsFor(result).filter(Boolean) : []));
-  if (input) input.classList.toggle('is-invalid', state.answers.refTime.trim() !== '' && !ok);
-  if (button) button.disabled = !ok;
+  if (button) button.disabled = !!problem;
+  const warning = document.querySelector('[data-time-problem]');
+  if (warning) warning.textContent = problem;
   const label = document.querySelector('[data-time-label]');
   if (label) label.textContent = state.answers.refSuggested ? 'Tiempo sugerido' : 'Tu tiempo';
 }
@@ -1009,7 +1079,7 @@ function firstUnanswered() {
     weeks: !!a.weeks,
     startDate: validDate(a.startDate),
     race: a.hasRace === 'no' || (a.hasRace === 'yes' && validDate(a.raceDate)),
-    reference: a.refConfirmed && !!E.parseTime(a.refTime),
+    reference: a.refConfirmed && !timeProblem(a),
   };
   const pending = questions().find((q) => !done[q.id]);
   return pending ? pending.id : 'summary';
