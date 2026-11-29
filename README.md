@@ -10,13 +10,11 @@ Lo abre el botón «Quiero mejorar mi marca» de la portada. Una pantalla por pa
 2. Las 13 preguntas de «Mi objetivo» de la app, en el mismo orden y con las mismas opciones: objetivo, nivel, días que corres, minutos por semana, volumen semanal (opcional), tirada más larga (opcional), salidas por semana, días disponibles, día de la salida larga (entre los disponibles), duración (1 a 26 semanas), fecha de inicio, fecha de carrera y marca reciente (con el valor sugerido por nivel de la app).
 3. Cuatro pantallas de confianza: el método (con fuentes), tu nivel (Inicio, Base, Método o Más volumen, con las reglas de la app), cómo funciona y prueba social.
 4. «Tu plan»: la semana tipo armada con el motor de la app (`plan/engine.js`), con ritmos de umbral y suave.
-5. Pago de KipZone Pro. El pago se hace en la app, así que el botón lleva a la App Store o Google Play.
+5. Descarga: beneficios de KipZone Pro, sin precios ni planes, y los dos botones (App Store y Google Play; primero el del teléfono de la persona). Pro se activa dentro de la app.
 
 Qué se edita al inicio de `plan/plan.js`, sin tocar lo demás:
 
-- `PRICES`: precios tal como se quieren mostrar. En `null` dice «Precio en la tienda».
 - `PROOF`: números y testimonios **reales**. Hoy tiene dos reseñas (Coni y Matías, que probaron la app) y ningún número. Si no hubiera ninguno de los dos, la pantalla no se mostraría; con `/plan/?borrador` se ven los huecos que faltan.
-- `CHECKOUT_URL`: si algún día hay pago web.
 
 Las respuestas se guardan 30 días en el navegador de cada persona (`kipzone-embudo-v2`); en `kipzone.run/plan/?ver=respuestas` se ven las de ese navegador.
 
@@ -25,7 +23,7 @@ Las respuestas se guardan 30 días en el navegador de cada persona (`kipzone-emb
 Además se copian en Firestore, en `plan_funnel_responses/{uid}` (`plan/firebase-respuestas.js`):
 
 - Cada visitante entra con una sesión **anónima** de Firebase (sin nombre, correo ni teléfono) y tiene un solo documento, que se actualiza a medida que avanza.
-- Se guarda: respuestas, último paso, si llegó al pago, si tocó la tienda, plataforma (ios/android/desktop), etiquetas `utm_*` del enlace y fechas.
+- Se guarda: respuestas, último paso, si llegó a la pantalla de descarga (`reachedPaywall`), qué tienda tocó, plataforma (ios/android/desktop), etiquetas `utm_*` del enlace y fechas.
 - Solo desde la primera respuesta, con una espera de 1,5 s entre envíos. Si falla, el embudo sigue igual.
 
 Para que funcione hay que hacer, fuera de este repo:
