@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="noindex">
+  <title>Muestra de estilo | KipZone</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- En iPhone y Mac se usa la letra del sistema (San Francisco). Inter es el respaldo en Android y Windows. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --surface: #1c1c1e;
+      --surface-press: #2c2c2e;
+      --separator: rgba(84, 84, 88, .55);
+      --label: #f5f5f7;
+      --label-2: rgba(235, 235, 245, .62);
+      --label-3: rgba(235, 235, 245, .32);
+      --accent: #d4f500;
+      --accent-ink: #0a0d09;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--label);
+      font: 17px/1.47 var(--font);
+      letter-spacing: -.022em;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button { font: inherit; color: inherit; letter-spacing: inherit; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    .page {
+      display: flex;
+      flex-direction: column;
+      width: min(100%, 30rem);
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin-inline: auto;
+    }
+
+    /* Barra superior translúcida, como en las apps de Apple */
+    .bar {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding: max(10px, env(safe-area-inset-top)) 20px 14px;
+      background: rgba(0, 0, 0, .72);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 44px;
+      align-items: center;
+      height: 44px;
+    }
+    .back {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      margin-left: -12px;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: var(--label);
+      cursor: pointer;
+    }
+    .back svg { width: 22px; height: 22px; }
+    .step-count {
+      margin: 0;
+      color: var(--label-2);
+      font-size: 15px;
+      font-weight: 500;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .progress {
+      height: 4px;
+      margin-top: 6px;
+      overflow: hidden;
+      border-radius: 2px;
+      background: rgba(120, 120, 128, .32);
+    }
+    .progress span {
+      display: block;
+      width: calc(100% / 13);
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+    }
+
+    /* Contenido */
+    main { flex: 1; padding: 20px 20px 24px; }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 600;
+    }
+    h1 {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif;
+      font-size: clamp(32px, 9vw, 40px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -.032em;
+    }
+    .lead {
+      margin: 12px 0 32px;
+      color: var(--label-2);
+      font-size: 17px;
+    }
+
+    /* Lista agrupada (estilo Ajustes de iOS) */
+    .list {
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      border-radius: 14px;
+      background: var(--surface);
+      list-style: none;
+    }
+    .list li + li .row-text { border-top: .5px solid var(--separator); }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      min-height: 64px;
+      padding: 0 0 0 16px;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color .2s ease;
+    }
+    .row:active { background: var(--surface-press); }
+    .icon {
+      display: grid;
+      flex: 0 0 auto;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #2c2c2e;
+      color: var(--label);
+    }
+    .icon svg { width: 18px; height: 18px; }
+    .row-text {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      align-self: stretch;
+      padding: 12px 16px 12px 0;
+    }
+    .row-label { display: grid; gap: 1px; }
+    .row-label b { font-weight: 500; }
+    .row-label small { color: var(--label-2); font-size: 14px; letter-spacing: -.01em; }
+    .check {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      border: 1.5px solid var(--label-3);
+      border-radius: 50%;
+      transition: background-color .2s ease, border-color .2s ease, transform .2s cubic-bezier(.2, .9, .3, 1.4);
+    }
+    .row[aria-checked="true"] .icon { background: var(--accent); color: var(--accent-ink); }
+    .row[aria-checked="true"] .check {
+      border-color: var(--accent);
+      background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6.5 12.5 3.5 3.5 7.5-8' fill='none' stroke='%230a0d09' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat;
+      transform: scale(1.06);
+    }
+    .footnote {
+      margin: 12px 16px 0;
+      color: var(--label-2);
+      font-size: 13px;
+      letter-spacing: -.005em;
+    }
+
+    /* Botón grande abajo */
+    .actions {
+      position: sticky;
+      bottom: 0;
+      padding: 12px 20px max(20px, env(safe-area-inset-bottom));
+      background: linear-gradient(rgba(0, 0, 0, 0), #000 28%);
+    }
+    .cta {
+      width: 100%;
+      height: 54px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s ease, transform .1s ease;
+    }
+    .cta:active { transform: scale(.98); }
+    .cta:disabled { background: #2c2c2e; color: var(--label-3); cursor: default; transform: none; }
+    .saved {
+      min-height: 18px;
+      margin: 10px 0 0;
+      color: var(--label-2);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="bar">
+      <div class="bar-row">
+        <button class="back" type="button" aria-label="Volver">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <p class="step-count">1 de 13</p>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Progreso del cuestionario" aria-valuemin="1" aria-valuemax="13" aria-valuenow="1"><span></span></div>
+    </header>
+
+    <main>
+      <p class="eyebrow">Tu objetivo</p>
+      <h1 id="pregunta">¿Qué quieres conseguir?</h1>
+      <p class="lead">Con esto armamos tu plan del método noruego.</p>
+
+      <ul class="list" role="radiogroup" aria-labelledby="pregunta">
+        <li>
+          <button class="row" type="button" role="radio" aria-checked="false" data-value="race">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="row-text"><span class="row-label"><b>Preparar una carrera</b><small>Con fecha en el calendario</small></span><span class="check"></span></span>
+          </button>
+        </li>
+        <li>
+          <button class="row" type="button" role="radio" aria-checked="false" data-value="improve">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 6-7m0 0h-5m5 0v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="row-text"><span class="row-label"><b>Mejorar mi marca</b><small>Correr más rápido una distancia</small></span><span class="check"></span></span>
+          </button>
+        </li>
+        <li>
+          <button class="row" type="button" role="radio" aria-checked="false" data-value="wellbeing">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <span class="row-text"><span class="row-label"><b>Correr con constancia</b><small>Una rutina que puedas mantener</small></span><span class="check"></span></span>
+          </button>
+        </li>
+        <li>
+          <button class="row" type="button" role="radio" aria-checked="false" data-value="startRunning">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v16m-8-8h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <span class="row-text"><span class="row-label"><b>Empezar a correr</b><small>Desde cero, a tu ritmo</small></span><span class="check"></span></span>
+          </button>
+        </li>
+        <li>
+          <button class="row" type="button" role="radio" aria-checked="false" data-value="returnToRunning">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="row-text"><span class="row-label"><b>Volver a correr</b><small>Después de un tiempo parado</small></span><span class="check"></span></span>
+          </button>
+        </li>
+      </ul>
+      <p class="footnote">Puedes cambiarlo después en la app.</p>
+    </main>
+
+    <footer class="actions">
+      <button class="cta" type="button" disabled>Continuar</button>
+      <p class="saved" aria-live="polite"></p>
+    </footer>
+  </div>
+
+  <script>
+    // Muestra de estilo: una sola pregunta. La respuesta se guarda en el
+    // navegador para comprobar que se recupera al volver a abrir la página.
+    const KEY = 'kipzone-embudo-muestra';
+    const rows = document.querySelectorAll('.row');
+    const cta = document.querySelector('.cta');
+    const saved = document.querySelector('.saved');
+
+    function select(value, announce) {
+      rows.forEach((row) => row.setAttribute('aria-checked', String(row.dataset.value === value)));
+      cta.disabled = !value;
+      if (announce) saved.textContent = 'Respuesta guardada en este navegador';
+    }
+
+    rows.forEach((row) => row.addEventListener('click', () => {
+      select(row.dataset.value, true);
+      try { localStorage.setItem(KEY, JSON.stringify({ goal: row.dataset.value, savedAt: Date.now() })); } catch (_) {}
+    }));
+
+    try {
+      const previous = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (previous && previous.goal) {
+        select(previous.goal, false);
+        saved.textContent = 'Recuperamos tu respuesta anterior';
+      }
+    } catch (_) {}
+
+    cta.addEventListener('click', () => { saved.textContent = 'Es solo una muestra: la siguiente pregunta llega cuando apruebes el estilo.'; });
+  </script>
+</body>
+</html>
