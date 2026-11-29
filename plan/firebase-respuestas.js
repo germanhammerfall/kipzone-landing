@@ -48,7 +48,7 @@ function loadSdk() {
 }
 
 // Arma el documento solo con campos permitidos por las reglas. Las claves
-// siguen el orden de las 12 preguntas.
+// siguen el orden de las 13 preguntas.
 function toDocument(snapshot) {
   const a = snapshot.answers;
   const answers = {};
@@ -62,12 +62,13 @@ function toDocument(snapshot) {
   if (a.longestKmUnknown) answers.longestKmUnknown = true; // 6
   else if (typeof snapshot.longestKm === 'number') answers.longestKm = snapshot.longestKm;
   if (Number.isInteger(a.sessions)) answers.sessions = a.sessions; // 7
-  if (Number.isInteger(a.longRunDay)) answers.longRunDay = a.longRunDay; // 8
-  if (Number.isInteger(a.weeks)) answers.weeks = a.weeks; // 9
-  if (isDate(a.startDate)) answers.startDate = a.startDate; // 10
-  if (a.hasRace) answers.hasRace = a.hasRace; // 11
+  if (Array.isArray(a.availableDays) && a.availableDays.length) answers.availableDays = a.availableDays.slice(0, 7); // 8
+  if (Number.isInteger(a.longRunDay)) answers.longRunDay = a.longRunDay; // 9
+  if (Number.isInteger(a.weeks)) answers.weeks = a.weeks; // 10
+  if (isDate(a.startDate)) answers.startDate = a.startDate; // 11
+  if (a.hasRace) answers.hasRace = a.hasRace; // 12
   if (a.hasRace === 'yes' && isDate(a.raceDate)) answers.raceDate = a.raceDate;
-  if (Number.isInteger(snapshot.refSeconds)) { // 12
+  if (Number.isInteger(snapshot.refSeconds)) { // 13
     answers.refMeters = a.refMeters;
     answers.refSeconds = snapshot.refSeconds;
     answers.refSuggested = !!a.refSuggested;

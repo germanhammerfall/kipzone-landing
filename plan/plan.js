@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=1';
-import { sendAnswers } from './firebase-respuestas.js?v=2';
+import { sendAnswers } from './firebase-respuestas.js?v=3';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -45,7 +45,7 @@ function readUtm() {
   return utm;
 }
 
-// Una clave por pregunta, en el orden del cuestionario de la app.
+// Una clave por pregunta (13), en el orden del cuestionario de la app.
 function emptyAnswers() {
   return {
     goal: null, // 1
@@ -55,11 +55,12 @@ function emptyAnswers() {
     weeklyKm: '', weeklyKmUnknown: false, // 5
     longestKm: '', longestKmUnknown: false, // 6
     sessions: null, // 7
-    longRunDay: null, // 8
-    weeks: null, // 9
-    startDate: '', // 10
-    hasRace: null, raceDate: '', // 11
-    refMeters: 5000, refTime: '', refSuggested: true, refConfirmed: false, // 12
+    availableDays: [], // 8
+    longRunDay: null, // 9
+    weeks: null, // 10
+    startDate: '', // 11
+    hasRace: null, raceDate: '', // 12
+    refMeters: 5000, refTime: '', refSuggested: true, refConfirmed: false, // 13
   };
 }
 
@@ -197,9 +198,9 @@ const header = (eyebrow, title, lead) => [
   lead && h('p', { class: 'lead' }, lead),
 ];
 
-function row({ label, sub, icon, checked, onClick }) {
+function row({ label, sub, icon, checked, onClick, multi = false }) {
   return h('li', {},
-    h('button', { type: 'button', class: 'row', role: 'radio', 'aria-checked': String(!!checked), onclick: onClick },
+    h('button', { type: 'button', class: 'row', role: multi ? 'checkbox' : 'radio', 'aria-checked': String(!!checked), onclick: onClick },
       icon && h('span', { class: 'icon' }, svg(icon)),
       h('span', { class: 'row-text' },
         h('span', { class: 'row-label' }, h('b', {}, label), sub && h('small', {}, sub)),
@@ -505,13 +506,43 @@ const SCREENS = [
 
   // ---- Pregunta 8 ----
   {
+    id: 'availableDays',
+    kind: 'question',
+    render: () => {
+      const a = state.answers;
+      const need = a.sessions || 1;
+      const toggle = (d) => {
+        const set = new Set(a.availableDays);
+        if (set.has(d)) set.delete(d);
+        else set.add(d);
+        a.availableDays = [...set].sort((x, y) => x - y);
+        if (a.longRunDay && !set.has(a.longRunDay)) a.longRunDay = null;
+        save();
+        render();
+      };
+      const missing = need - a.availableDays.length;
+      return {
+        body: [
+          header('Tu plan', '¿Qué días tienes disponibles?', `Puedes elegir más días que salidas. Elige al menos ${need}.`),
+          h('ul', { class: 'list', role: 'group', 'aria-labelledby': 'titulo' },
+            DAY_NAMES.map((name, i) => row({ label: name, multi: true, checked: a.availableDays.includes(i + 1), onClick: () => toggle(i + 1) }))),
+          h('p', { class: 'note' }, missing > 0 && a.availableDays.length ? `Te ${missing === 1 ? 'falta 1 día' : `faltan ${missing} días`} para tus ${need} salidas.` : ''),
+        ],
+        cta: { label: 'Continuar', onClick: next, disabled: missing > 0 },
+      };
+    },
+  },
+
+  // ---- Pregunta 9 ----
+  {
     id: 'longRunDay',
     kind: 'question',
     render: () => ({
       body: [
-        header('Tu plan', '¿Qué día prefieres para la salida larga?'),
+        header('Tu plan', '¿Qué día prefieres para la salida larga?', 'Entre los días que tienes disponibles.'),
         h('ul', { class: 'list', role: 'radiogroup', 'aria-labelledby': 'titulo' },
-          DAY_NAMES.map((name, i) => row({ label: name, checked: state.answers.longRunDay === i + 1, onClick: () => choose('longRunDay', i + 1) }))),
+          (state.answers.availableDays.length ? state.answers.availableDays : [1, 2, 3, 4, 5, 6, 7]).map((d) =>
+            row({ label: DAY_NAMES[d - 1], checked: state.answers.longRunDay === d, onClick: () => choose('longRunDay', d) }))),
       ],
     }),
   },
@@ -534,7 +565,7 @@ const SCREENS = [
     }),
   },
 
-  // ---- Pregunta 9 ----
+  // ---- Pregunta 10 ----
   {
     id: 'weeks',
     kind: 'question',
@@ -557,7 +588,7 @@ const SCREENS = [
     },
   },
 
-  // ---- Pregunta 10 ----
+  // ---- Pregunta 11 ----
   {
     id: 'startDate',
     kind: 'question',
@@ -590,7 +621,7 @@ const SCREENS = [
     },
   },
 
-  // ---- Pregunta 11 ----
+  // ---- Pregunta 12 ----
   {
     id: 'race',
     kind: 'question',
@@ -653,7 +684,7 @@ const SCREENS = [
     },
   },
 
-  // ---- Pregunta 12 ----
+  // ---- Pregunta 13 ----
   {
     id: 'reference',
     kind: 'question',
@@ -753,8 +784,7 @@ function updateTime() {
   if (label) label.textContent = state.answers.refSuggested ? 'Tiempo sugerido' : 'Tu tiempo';
 }
 
-// Lo que el motor de la app necesita, con las respuestas de las 12 preguntas.
-// La pregunta de días disponibles no está en el embudo: se usan los 7.
+// Lo que el motor de la app necesita, con las respuestas de las 13 preguntas.
 function engineAnswers() {
   const a = state.answers;
   return {
@@ -762,7 +792,7 @@ function engineAnswers() {
     minutes: a.minutes ?? 0,
     currentDays: a.currentDays ?? 0,
     maxSessions: a.sessions ?? 3,
-    availableDays: [1, 2, 3, 4, 5, 6, 7],
+    availableDays: a.availableDays.length ? a.availableDays : [1, 2, 3, 4, 5, 6, 7],
     longRunDay: a.longRunDay,
     refMeters: a.refMeters,
     refSeconds: E.parseTime(a.refTime),
@@ -837,6 +867,7 @@ function renderPaywall() {
     ['Volumen semanal', km('weeklyKm')],
     ['Tirada más larga', km('longestKm')],
     ['Salidas por semana', a.sessions ? String(a.sessions) : ''],
+    ['Días disponibles', a.availableDays.map((d) => DAY_SHORT[d - 1]).join(', ')],
     ['Salida larga', a.longRunDay ? DAY_NAMES[a.longRunDay - 1] : ''],
     ['Duración', a.weeks ? `${a.weeks} semanas` : ''],
     ['Inicio', dateText(a.startDate)],
@@ -937,6 +968,7 @@ function firstUnanswered() {
     weeklyKm: a.weeklyKmUnknown || parseKm(a.weeklyKm) != null,
     longestKm: a.longestKmUnknown || parseKm(a.longestKm) != null,
     sessions: !!a.sessions,
+    availableDays: a.availableDays.length >= (a.sessions || 1),
     longRunDay: !!a.longRunDay,
     weeks: !!a.weeks,
     startDate: validDate(a.startDate),

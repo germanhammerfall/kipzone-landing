@@ -4,10 +4,10 @@ Sitio estático publicado en `kipzone.run` y servido por Cloudflare.
 
 ## Embudo de KipZone Pro (`/plan/`)
 
-Lo abre el botón «Quiero mejorar mi marca» de la portada. Una pantalla por paso, con estilo de app de Apple (20 páginas):
+Lo abre el botón «Quiero mejorar mi marca» de la portada. Una pantalla por paso, con estilo de app de Apple (21 páginas):
 
 1. Portada «Conquista tu ciudad corriendo».
-2. Las 12 preguntas de «Mi objetivo» de la app, en el mismo orden y con las mismas opciones: objetivo, nivel, días que corres, minutos por semana, volumen semanal (opcional), tirada más larga (opcional), salidas por semana, día de la salida larga, duración (1 a 26 semanas), fecha de inicio, fecha de carrera y marca reciente (con el valor sugerido por nivel de la app).
+2. Las 13 preguntas de «Mi objetivo» de la app, en el mismo orden y con las mismas opciones: objetivo, nivel, días que corres, minutos por semana, volumen semanal (opcional), tirada más larga (opcional), salidas por semana, días disponibles, día de la salida larga (entre los disponibles), duración (1 a 26 semanas), fecha de inicio, fecha de carrera y marca reciente (con el valor sugerido por nivel de la app).
 3. Cuatro pantallas de confianza: el método (con fuentes), tu nivel (Inicio, Base, Método o Más volumen, con las reglas de la app), cómo funciona y prueba social.
 4. «Tu plan»: la semana tipo armada con el motor de la app (`plan/engine.js`), con ritmos de umbral y suave.
 5. Pago de KipZone Pro. El pago se hace en la app, así que el botón lleva a la App Store o Google Play.
@@ -31,7 +31,7 @@ Además se copian en Firestore, en `plan_funnel_responses/{uid}` (`plan/firebase
 Para que funcione hay que hacer, fuera de este repo:
 
 1. Consola de Firebase → Authentication → Método de acceso → activar **Anónimo**.
-2. Copiar el bloque de `plan/firestore.plan-funnel.rules.proposed` en `firebase/firestore.rules` del repo `kipzone-app` y publicar las reglas **desde `main`**. Las reglas se probaron en el emulador: 21 casos (escribe solo su documento; no lee ni lista otros; no borra; rechaza campos y valores fuera de lista; una cuenta normal o una sesión anónima no ganan otros permisos).
+2. Copiar el bloque de `plan/firestore.plan-funnel.rules.proposed` en `firebase/firestore.rules` del repo `kipzone-app` y publicar las reglas **desde `main`**. Las reglas se probaron en el emulador: 22 casos (escribe solo su documento; no lee ni lista otros; no borra; rechaza campos y valores fuera de lista; una cuenta normal o una sesión anónima no ganan otros permisos).
 
 Las respuestas se ven en la consola de Firebase → Firestore → `plan_funnel_responses`.
 

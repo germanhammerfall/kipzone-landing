@@ -20,12 +20,12 @@
         && request.auth.token.firebase.sign_in_provider == 'anonymous';
     }
 
-    // Las 12 preguntas de «Mi objetivo», en el mismo orden.
+    // Las 13 preguntas de «Mi objetivo», en el mismo orden.
     function validFunnelAnswers(a) {
       return a is map
         && a.keys().hasOnly(['goal', 'level', 'currentDays', 'minutes',
                              'weeklyKm', 'weeklyKmUnknown', 'longestKm', 'longestKmUnknown',
-                             'sessions', 'longRunDay', 'weeks', 'startDate',
+                             'sessions', 'availableDays', 'longRunDay', 'weeks', 'startDate',
                              'hasRace', 'raceDate', 'refMeters', 'refSeconds', 'refSuggested'])
         && (!('goal' in a) || a.goal in ['fiveK', 'tenK', 'wellbeing', 'return'])
         && (!('level' in a) || a.level in ['starting', 'regular', 'experienced'])
@@ -36,6 +36,9 @@
         && (!('longestKm' in a) || (a.longestKm is number && a.longestKm >= 0 && a.longestKm <= 1000))
         && (!('longestKmUnknown' in a) || a.longestKmUnknown == true)
         && (!('sessions' in a) || (a.sessions is int && a.sessions >= 1 && a.sessions <= 7))
+        && (!('availableDays' in a) || (a.availableDays is list
+              && a.availableDays.size() >= 1 && a.availableDays.size() <= 7
+              && a.availableDays.hasOnly([1, 2, 3, 4, 5, 6, 7])))
         && (!('longRunDay' in a) || (a.longRunDay is int && a.longRunDay >= 1 && a.longRunDay <= 7))
         && (!('weeks' in a) || (a.weeks is int && a.weeks >= 1 && a.weeks <= 26))
         && (!('startDate' in a) || (a.startDate is string
