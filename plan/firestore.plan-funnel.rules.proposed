@@ -20,22 +20,33 @@
         && request.auth.token.firebase.sign_in_provider == 'anonymous';
     }
 
+    // Las 12 preguntas de «Mi objetivo», en el mismo orden.
     function validFunnelAnswers(a) {
       return a is map
-        && a.keys().hasOnly(['goal', 'level', 'days', 'hasRace', 'raceDate',
-                             'refUnknown', 'refMeters', 'refSeconds', 'struggles'])
-        && (!('goal' in a) || a.goal in ['fiveK', 'tenK', 'half', 'wellbeing', 'return'])
+        && a.keys().hasOnly(['goal', 'level', 'currentDays', 'minutes',
+                             'weeklyKm', 'weeklyKmUnknown', 'longestKm', 'longestKmUnknown',
+                             'sessions', 'longRunDay', 'weeks', 'startDate',
+                             'hasRace', 'raceDate', 'refMeters', 'refSeconds', 'refSuggested'])
+        && (!('goal' in a) || a.goal in ['fiveK', 'tenK', 'wellbeing', 'return'])
         && (!('level' in a) || a.level in ['starting', 'regular', 'experienced'])
-        && (!('days' in a) || (a.days is int && a.days >= 0 && a.days <= 7))
+        && (!('currentDays' in a) || (a.currentDays is int && a.currentDays >= 0 && a.currentDays <= 7))
+        && (!('minutes' in a) || (a.minutes is int && a.minutes >= 0 && a.minutes <= 600))
+        && (!('weeklyKm' in a) || (a.weeklyKm is number && a.weeklyKm >= 0 && a.weeklyKm <= 1000))
+        && (!('weeklyKmUnknown' in a) || a.weeklyKmUnknown == true)
+        && (!('longestKm' in a) || (a.longestKm is number && a.longestKm >= 0 && a.longestKm <= 1000))
+        && (!('longestKmUnknown' in a) || a.longestKmUnknown == true)
+        && (!('sessions' in a) || (a.sessions is int && a.sessions >= 1 && a.sessions <= 7))
+        && (!('longRunDay' in a) || (a.longRunDay is int && a.longRunDay >= 1 && a.longRunDay <= 7))
+        && (!('weeks' in a) || (a.weeks is int && a.weeks >= 1 && a.weeks <= 26))
+        && (!('startDate' in a) || (a.startDate is string
+              && a.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && (!('hasRace' in a) || a.hasRace in ['yes', 'no'])
         && (!('raceDate' in a) || (a.raceDate is string
               && a.raceDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
-        && (!('refUnknown' in a) || a.refUnknown == true)
         && (!('refMeters' in a) || a.refMeters in [5000, 10000, 21097.5, 42195])
         && (!('refSeconds' in a) || (a.refSeconds is int
               && a.refSeconds > 0 && a.refSeconds < 86400))
-        && (!('struggles' in a) || (a.struggles is list && a.struggles.size() <= 5
-              && a.struggles.hasOnly(['pace', 'tired', 'consistency', 'plateau', 'none'])));
+        && (!('refSuggested' in a) || a.refSuggested is bool);
     }
 
     function validFunnelUtm(u) {
@@ -53,7 +64,7 @@
                                'createdAt', 'updatedAt'])
         && d.keys().hasAll(['v', 'answers', 'lastStep', 'reachedPaywall',
                             'platform', 'createdAt', 'updatedAt'])
-        && d.v == 1
+        && d.v == 2
         && validFunnelAnswers(d.answers)
         && d.lastStep is string && d.lastStep.size() <= 20
         && d.reachedPaywall is bool

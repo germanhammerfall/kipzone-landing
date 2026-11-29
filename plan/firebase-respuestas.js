@@ -13,6 +13,8 @@
 
 import { firebaseConfig } from '../organizadores/firebase-client.js?v=1';
 
+export { toDocument };
+
 const SDK = '10.14.1';
 const COLLECTION = 'plan_funnel_responses';
 const WAIT_MS = 1500;
@@ -45,23 +47,33 @@ function loadSdk() {
   return sdkPromise;
 }
 
-// Arma el documento solo con campos permitidos por las reglas.
+// Arma el documento solo con campos permitidos por las reglas. Las claves
+// siguen el orden de las 12 preguntas.
 function toDocument(snapshot) {
   const a = snapshot.answers;
   const answers = {};
-  if (a.goal) answers.goal = a.goal;
-  if (a.level) answers.level = a.level;
-  if (Number.isInteger(a.days)) answers.days = a.days;
-  if (a.hasRace) answers.hasRace = a.hasRace;
-  if (a.hasRace === 'yes' && /^\d{4}-\d{2}-\d{2}$/.test(a.raceDate || '')) answers.raceDate = a.raceDate;
-  if (a.refUnknown) answers.refUnknown = true;
-  if (Number.isInteger(snapshot.refSeconds)) {
+  const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+  if (a.goal) answers.goal = a.goal; // 1
+  if (a.level) answers.level = a.level; // 2
+  if (Number.isInteger(a.currentDays)) answers.currentDays = a.currentDays; // 3
+  if (Number.isInteger(a.minutes)) answers.minutes = a.minutes; // 4
+  if (a.weeklyKmUnknown) answers.weeklyKmUnknown = true; // 5
+  else if (typeof snapshot.weeklyKm === 'number') answers.weeklyKm = snapshot.weeklyKm;
+  if (a.longestKmUnknown) answers.longestKmUnknown = true; // 6
+  else if (typeof snapshot.longestKm === 'number') answers.longestKm = snapshot.longestKm;
+  if (Number.isInteger(a.sessions)) answers.sessions = a.sessions; // 7
+  if (Number.isInteger(a.longRunDay)) answers.longRunDay = a.longRunDay; // 8
+  if (Number.isInteger(a.weeks)) answers.weeks = a.weeks; // 9
+  if (isDate(a.startDate)) answers.startDate = a.startDate; // 10
+  if (a.hasRace) answers.hasRace = a.hasRace; // 11
+  if (a.hasRace === 'yes' && isDate(a.raceDate)) answers.raceDate = a.raceDate;
+  if (Number.isInteger(snapshot.refSeconds)) { // 12
     answers.refMeters = a.refMeters;
     answers.refSeconds = snapshot.refSeconds;
+    answers.refSuggested = !!a.refSuggested;
   }
-  if (Array.isArray(a.struggles) && a.struggles.length) answers.struggles = a.struggles.slice(0, 5);
   const doc = {
-    v: 1,
+    v: 2,
     answers,
     lastStep: snapshot.step,
     reachedPaywall: snapshot.reachedPaywall,

@@ -220,6 +220,68 @@ body[data-kind="cover"] .actions-note { color: rgba(245, 245, 247, .75); }
 .metric span { color: var(--label-2); font-size: 13px; }
 .metric.is-accent b { color: var(--accent); }
 
+
+/* ---- Número grande con barra (minutos) y con botones (semanas) ---- */
+.slider { display: grid; gap: 10px; padding: 20px 16px 14px; border-radius: 18px; background: var(--surface); }
+.big-number {
+  display: block;
+  font-family: var(--display);
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.03em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.big-number small { display: block; margin-top: 6px; color: var(--label-2); font-family: var(--text); font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
+input[type="range"] { width: 100%; height: 36px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.slider-scale { display: flex; justify-content: space-between; color: var(--label-2); font-size: 13px; }
+h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; }
+.stepper { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 12px; padding: 20px 16px; border-radius: 18px; background: var(--surface); }
+.stepper-button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: transform .1s ease, opacity .2s ease;
+}
+.stepper-button:active { transform: scale(.94); }
+.stepper-button:disabled { opacity: .35; cursor: default; }
+.stepper-button svg { width: 22px; height: 22px; }
+.pills-center { justify-content: center; margin-top: 16px; }
+
+/* Campo con unidad (km) */
+.input-unit { position: relative; display: block; }
+.input-unit span { position: absolute; top: 50%; right: 16px; color: var(--label-2); font-size: 17px; transform: translateY(-50%); pointer-events: none; }
+
+/* ---- Confianza 2: niveles ---- */
+.accent { color: var(--accent); }
+.levels { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.levels li { display: grid; gap: 2px; padding: 14px 16px; border-radius: 14px; background: var(--surface); color: var(--label-2); }
+.levels b { color: var(--label); font-weight: 600; }
+.levels small { font-size: 13px; }
+.levels li.is-current { background: var(--accent); color: rgba(10, 13, 9, .7); }
+.levels li.is-current b { color: var(--accent-ink); }
+
+/* ---- Tu plan: semana tipo ---- */
+.section-title { margin: 32px 0 12px; font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.week { overflow: hidden; margin: 0; padding: 0; border-radius: 14px; background: var(--surface); list-style: none; }
+.day { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; padding: 12px 16px; }
+.day + .day { border-top: .5px solid var(--separator); }
+.day-name { padding-top: 1px; color: var(--label-2); font-weight: 600; font-size: 15px; }
+.day-body { display: grid; gap: 2px; min-width: 0; }
+.day-body b { font-weight: 600; }
+.day-body small { color: var(--label-2); font-size: 14px; line-height: 1.4; }
+.day-quality .day-name, .day-quality .day-body b { color: var(--accent); }
+.day-long .day-name, .day-long .day-body b { color: var(--gold); }
+.day-rest .day-body b { color: var(--label-3); font-weight: 500; }
+.plan-screen .metrics { margin-top: 0; }
+.saved-json { padding: 16px; overflow-x: auto; white-space: pre-wrap; font-size: 13px; }
+
 /* ---- Pantallas de valor (estilo «Novedades» de Apple) ---- */
 .value { padding-top: 32px; }
 .value h1 { margin-bottom: 32px; }
