@@ -1,4 +1,5 @@
 import * as E from './engine.js?v=1';
+import { sendAnswers } from './firebase-respuestas.js?v=1';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -31,6 +32,19 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.re
 const STORAGE_KEY = 'kipzone-embudo-v1';
 const MAX_AGE = 30 * 86400000;
 
+// De qué anuncio o enlace vino (utm_source, utm_campaign…). Se guarda la
+// primera vez y se manda junto con las respuestas.
+const UTM_KEYS = ['source', 'medium', 'campaign', 'content'];
+function readUtm() {
+  const params = new URLSearchParams(window.location.search);
+  const utm = {};
+  for (const key of UTM_KEYS) {
+    const value = params.get(`utm_${key}`);
+    if (value) utm[key] = value.slice(0, 100);
+  }
+  return utm;
+}
+
 function emptyAnswers() {
   return { goal: null, level: null, days: null, hasRace: null, raceDate: '', refMeters: 5000, refTime: '', refUnknown: false, struggles: [] };
 }
@@ -39,20 +53,36 @@ function load() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null');
     if (saved && saved.version === 1 && Date.now() - saved.savedAt < MAX_AGE) {
-      return { step: saved.step, answers: { ...emptyAnswers(), ...saved.answers } };
+      return { step: saved.step, answers: { ...emptyAnswers(), ...saved.answers }, utm: saved.utm || {}, reachedPaywall: !!saved.reachedPaywall };
     }
   } catch (_) {
     // Navegador sin almacenamiento (modo privado): se empieza de cero.
   }
-  return { step: 'cover', answers: emptyAnswers() };
+  return { step: 'cover', answers: emptyAnswers(), utm: {}, reachedPaywall: false };
 }
 
 function save() {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, savedAt: Date.now(), step: state.step, answers: state.answers }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, savedAt: Date.now(), step: state.step, answers: state.answers, utm: state.utm, reachedPaywall: state.reachedPaywall }));
   } catch (_) {
     // Si no se puede guardar, el embudo sigue funcionando igual.
   }
+  if (hasProgress()) send();
+}
+
+// Copia en Firebase (ver plan/firebase-respuestas.js). Solo desde la primera
+// respuesta: quien abre la portada y se va no deja nada.
+function send(extra = {}, now = false) {
+  const a = state.answers;
+  sendAnswers({
+    answers: a,
+    refSeconds: !a.refUnknown ? E.parseTime(a.refTime) : null,
+    step: state.step,
+    reachedPaywall: state.reachedPaywall,
+    platform: platform(),
+    utm: state.utm,
+    ...extra,
+  }, { now });
 }
 
 function forget() {
@@ -246,7 +276,7 @@ const SCREENS = [
           hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); forget(); render(); } }, 'Empezar de cero')),
       ],
       cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Empezar', onClick: () => (hasProgress() ? go(resumeStep()) : next()) },
-      note: 'Toma 1 minuto · Gratis',
+      note: ['Toma 1 minuto · Gratis', h('br'), 'Guardamos tus respuestas sin tu nombre ni tu contacto. ', h('a', { href: '/privacy/' }, 'Privacidad')],
     }),
   },
   {
@@ -532,11 +562,19 @@ function renderPaywall() {
   const os = platform();
   const goal = goalOf();
   track('embudo_pago_visto', { objetivo: ans.goal, nivel: ans.level });
+  if (!state.reachedPaywall) {
+    state.reachedPaywall = true;
+    save();
+  }
 
   const storeLink = (kind, secondary) => h('a', {
     class: `cta${secondary ? ' cta-secondary' : ''}`,
     href: kind === 'ios' ? APP_STORE : GOOGLE_PLAY,
-    onclick: () => track('embudo_tienda_click', { tienda: kind === 'ios' ? 'app_store' : 'google_play' }),
+    onclick: () => {
+      const store = kind === 'ios' ? 'app_store' : 'google_play';
+      track('embudo_tienda_click', { tienda: store });
+      send({ storeClick: store }, true);
+    },
   }, svg(kind === 'ios' ? 'apple' : 'android'), kind === 'ios' ? 'Descargar en App Store' : 'Descargar en Google Play');
 
   let buttons;
@@ -617,6 +655,7 @@ const brandEl = document.querySelector('[data-brand]');
 const progressEl = document.querySelector('[data-progress]');
 
 let state = load();
+if (!Object.keys(state.utm).length) state.utm = readUtm();
 let goingBack = false;
 
 const active = () => SCREENS.filter((s) => !s.when || s.when(state.answers));
