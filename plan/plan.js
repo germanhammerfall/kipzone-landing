@@ -276,7 +276,7 @@ const SCREENS = [
           hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); forget(); render(); } }, 'Empezar de cero')),
       ],
       cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Empezar', onClick: () => (hasProgress() ? go(resumeStep()) : next()) },
-      note: ['Toma 1 minuto · Gratis', h('br'), 'Guardamos tus respuestas sin tu nombre ni tu contacto. ', h('a', { href: '/privacy/' }, 'Privacidad')],
+      note: ['Toma 1 minuto · Gratis', h('br'), 'Guardamos tus respuestas sin tu nombre ni tu contacto.'],
     }),
   },
   {
