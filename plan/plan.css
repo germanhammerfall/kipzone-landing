@@ -323,7 +323,8 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 }
 .placeholder b { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
 .placeholder p { margin: 0; color: var(--label-2); }
-.placeholder + .placeholder { margin-top: 12px; }
+.placeholder + .placeholder, .placeholder-after { margin-top: 12px; }
+.testimonial footer::before { content: "— "; }
 .testimonials { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .testimonial { padding: 18px; border-radius: 18px; background: var(--surface); }
 .testimonial blockquote { margin: 0; font-size: 17px; }

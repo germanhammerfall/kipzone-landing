@@ -15,7 +15,7 @@ Lo abre el botón «Quiero mejorar mi marca» de la portada. Una pantalla por pa
 Qué se edita al inicio de `plan/plan.js`, sin tocar lo demás:
 
 - `PRICES`: precios tal como se quieren mostrar. En `null` dice «Precio en la tienda».
-- `PROOF`: números y testimonios **reales**. Mientras esté vacío, esa pantalla no se muestra; con `/plan/?borrador` se ve el hueco marcado.
+- `PROOF`: números y testimonios **reales**. Hoy tiene dos reseñas (Coni y Matías, que probaron la app) y ningún número. Si no hubiera ninguno de los dos, la pantalla no se mostraría; con `/plan/?borrador` se ven los huecos que faltan.
 - `CHECKOUT_URL`: si algún día hay pago web.
 
 Las respuestas se guardan 30 días en el navegador de cada persona (`kipzone-embudo-v2`); en `kipzone.run/plan/?ver=respuestas` se ven las de ese navegador.

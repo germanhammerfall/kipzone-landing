@@ -15,7 +15,21 @@ const PRICES = { annual: null, monthly: null };
 // No pongas números ni frases que no sean reales.
 // Ejemplo de número:      { value: '1.200', label: 'corredores en Santiago' }
 // Ejemplo de testimonio:  { quote: 'Texto exacto', name: 'Nombre A.', detail: 'Corre 10K' }
-const PROOF = { stats: [], testimonials: [] };
+const PROOF = {
+  stats: [],
+  testimonials: [
+    {
+      quote: 'Con Kipzone cada salida tiene un propósito concreto. El equipo ajusta ritmos y sesiones a mi nivel actual, responde ágilmente y aclara cada consulta. Excelente valor por lo que entrega; totalmente recomendable.',
+      name: 'Coni',
+      detail: 'Probó la app',
+    },
+    {
+      quote: 'Kipzone destaca por su personalización real: acomoda objetivos, tiempos disponibles y nivel físico en un plan coherente. La sincronización con Apple Watch permite registrar cada sesión sin fricción.',
+      name: 'Matías',
+      detail: 'Probó la app',
+    },
+  ],
+};
 
 // Hoy KipZone Pro se paga dentro de la app. Si algún día hay pago en la web,
 // pon aquí la dirección y el botón final irá directo ahí.
@@ -670,7 +684,7 @@ const SCREENS = [
       return {
         className: 'value',
         body: [
-          header('Comunidad KipZone', 'Corredores que ya salen a conquistar.'),
+          header('Comunidad KipZone', PROOF.testimonials.length ? 'Lo que dicen quienes ya entrenan con KipZone.' : 'Corredores que ya salen a conquistar.'),
           PROOF.stats.length > 0 && h('div', { class: 'stats-row' }, PROOF.stats.map((s) => h('div', { class: 'metric is-accent' }, h('b', {}, s.value), h('span', {}, s.label)))),
           PROOF.testimonials.length > 0 && h('ul', { class: 'testimonials' }, PROOF.testimonials.map((t) =>
             h('li', { class: 'testimonial' }, h('blockquote', {}, `«${t.quote}»`), h('footer', {}, t.name, t.detail ? ` · ${t.detail}` : '')))),
@@ -678,6 +692,9 @@ const SCREENS = [
             h('div', { class: 'placeholder', role: 'note' }, h('b', {}, 'Espacio para números reales'), h('p', {}, 'Ej.: corredores activos o kilómetros conquistados. Se completa en PROOF.stats, en plan/plan.js.')),
             h('div', { class: 'placeholder', role: 'note' }, h('b', {}, 'Espacio para testimonios reales'), h('p', {}, 'Frases textuales de usuarios, con su permiso. Se completa en PROOF.testimonials, en plan/plan.js.')),
           ],
+          // En borrador se ve dónde irían los números que faltan.
+          !empty && !PROOF.stats.length && new URLSearchParams(window.location.search).has('borrador') &&
+            h('div', { class: 'placeholder placeholder-after', role: 'note' }, h('b', {}, 'Espacio para números reales'), h('p', {}, 'Solo visible con ?borrador. Se completa en PROOF.stats, en plan/plan.js.')),
         ],
         cta: { label: 'Continuar', onClick: next },
       };
