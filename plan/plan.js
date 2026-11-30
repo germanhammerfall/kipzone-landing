@@ -386,7 +386,7 @@ const SCREENS = [
         h('figure', { class: 'cover-art' }, h('img', { src: 'assets/corredores.webp?v=1', width: 941, height: 1672, alt: '', fetchpriority: 'high' })),
         h('div', { class: 'cover-copy' },
           h('p', { class: 'eyebrow' }, 'KipZone Coaching'),
-          h('h1', { id: 'titulo' }, 'Conquista tu ciudad ', h('span', {}, 'corriendo.')),
+          h('h1', { id: 'titulo' }, 'Comienza tu ', h('span', {}, 'viaje.')),
           h('p', { class: 'lead' }, 'Tu plan con el método noruego, a tu medida. Responde y te mostramos tu semana de entrenamiento.'),
           hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); forget(); render(); } }, 'Empezar de cero')),
       ],
