@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=1';
-import { sendAnswers } from './firebase-respuestas.js?v=3';
+import { sendAnswers, createAccount, currentAccount, resetPassword } from './firebase-respuestas.js?v=4';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -28,6 +28,14 @@ const PROOF = {
 
 // La pantalla final no muestra precios: lleva a descargar la app, y KipZone
 // Pro se activa dentro de ella.
+// Pago en la web (opción A), con RevenueCat. Pega aquí el enlace de pago
+// («Web Purchase Link») que te da el panel de RevenueCat y escribe {uid}
+// donde va el ID de la persona, según indique RevenueCat. Mientras esté en
+// null, la pantalla final es la de descarga y Pro se activa en la app.
+// En RevenueCat, la página de «pago exitoso» debe volver a:
+//   https://kipzone.run/plan/?compra=ok
+const WEB_PURCHASE_LINK = null;
+
 const APP_STORE = 'https://apps.apple.com/app/id6805294126';
 const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.redsocial';
 
@@ -75,17 +83,17 @@ function load() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null');
     if (saved && saved.version === 2 && Date.now() - saved.savedAt < MAX_AGE) {
-      return { step: saved.step, answers: { ...emptyAnswers(), ...saved.answers }, utm: saved.utm || {}, reachedPaywall: !!saved.reachedPaywall };
+      return { step: saved.step, answers: { ...emptyAnswers(), ...saved.answers }, utm: saved.utm || {}, reachedPaywall: !!saved.reachedPaywall, account: saved.account || null };
     }
   } catch (_) {
     // Navegador sin almacenamiento (modo privado): se empieza de cero.
   }
-  return { step: 'cover', answers: emptyAnswers(), utm: {}, reachedPaywall: false };
+  return { step: 'cover', answers: emptyAnswers(), utm: {}, reachedPaywall: false, account: null };
 }
 
 function save() {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, savedAt: Date.now(), step: state.step, answers: state.answers, utm: state.utm, reachedPaywall: state.reachedPaywall }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, savedAt: Date.now(), step: state.step, answers: state.answers, utm: state.utm, reachedPaywall: state.reachedPaywall, account: state.account }));
   } catch (_) {
     // Si no se puede guardar, el embudo sigue funcionando igual.
   }
@@ -145,6 +153,7 @@ const ICONS = {
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4Zm0 2H5a3 3 0 0 0 3 4m8-4h3a3 3 0 0 1-3 4M12 13v4m-4 3h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
   zone: '<path d="M12 3a9 9 0 1 0 9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M17 3l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" fill="currentColor"/>',
   battery: '<rect x="3" y="7" width="16" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 11v2M7 11v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  google: '<path fill="currentColor" d="M21.35 11.1H12v2.98h5.38c-.24 1.42-1.68 4.16-5.38 4.16-3.24 0-5.88-2.68-5.88-5.99S8.76 6.26 12 6.26c1.84 0 3.08.79 3.78 1.46l2.58-2.48C16.7 3.69 14.56 2.75 12 2.75 6.89 2.75 2.75 6.89 2.75 12S6.89 21.25 12 21.25c5.34 0 8.87-3.75 8.87-9.04 0-.61-.07-1.07-.15-1.53Z"/>',
   minus: '<path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   plus: '<path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   apple: '<path fill="currentColor" d="M16.6 2c.12 1.2-.4 2.4-1.13 3.25-.8.9-2.1 1.6-3.3 1.5-.16-1.17.45-2.4 1.18-3.18C14.17 2.66 15.52 2.05 16.6 2ZM20.5 17.3c-.48 1.06-.7 1.53-1.32 2.47-.87 1.31-2.1 2.95-3.6 2.98-1.34.02-1.7-.87-3.53-.86-1.83.01-2.22.88-3.56.86-1.5-.03-2.68-1.51-3.55-2.83C2.5 16.23 2 11.46 3.51 9.12c1.08-1.67 2.78-2.65 4.37-2.65 1.62 0 2.64.9 3.98.9 1.3 0 2.1-.91 3.96-.91 1.41 0 2.9.76 3.96 2.07-3.48 1.9-2.92 6.88.72 8.77Z"/>',
@@ -792,6 +801,7 @@ const SCREENS = [
   },
 
   { id: 'summary', kind: 'summary', render: renderPlan },
+  { id: 'account', kind: 'account', render: renderAccount },
   { id: 'paywall', kind: 'paywall', render: renderPaywall },
 ];
 
@@ -941,22 +951,122 @@ function renderPlan() {
               session && h('small', {}, session.detail))))),
       h('p', { class: 'note' }, 'Plan orientativo. No es una recomendación deportiva validada ni reemplaza a un profesional.'),
     ],
-    cta: { label: 'Activar mi plan', onClick: next },
+    cta: { label: 'Guardar mi plan', onClick: next },
   };
 }
 
 // Pantalla final: descargar la app. Sin precios ni planes; siempre se ven
 // los dos botones (primero el de la tienda de su teléfono).
-function renderPaywall() {
-  const a = state.answers;
-  const goal = goalOf();
-  track('embudo_descarga_vista', { objetivo: a.goal, nivel: a.level });
-  if (!state.reachedPaywall) {
-    state.reachedPaywall = true;
-    save();
-  }
+// ---- Guarda tu plan: crear cuenta ----
+// Navegadores dentro de Instagram o Facebook: Google no deja entrar desde ahí.
+const inAppBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok/i.test(navigator.userAgent || '');
 
-  const storeLink = (kind, secondary) => h('a', {
+const ACCOUNT_ERRORS = {
+  'auth/popup-blocked': 'Tu navegador bloqueó la ventana de Google. Usa tu correo, o permite ventanas emergentes y vuelve a intentarlo.',
+  'auth/invalid-email': 'Revisa el correo: parece que está mal escrito.',
+  'auth/missing-password': 'Escribe una contraseña de al menos 6 caracteres.',
+  'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+  'auth/wrong-password': 'Ese correo ya tiene cuenta en KipZone y la contraseña no coincide.',
+  'auth/invalid-credential': 'Ese correo ya tiene cuenta en KipZone y la contraseña no coincide.',
+  'auth/invalid-login-credentials': 'Ese correo ya tiene cuenta en KipZone y la contraseña no coincide.',
+  'auth/too-many-requests': 'Demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.',
+  'auth/network-request-failed': 'No hay conexión. Revisa tu internet y vuelve a intentarlo.',
+  'auth/operation-not-allowed': 'Este método todavía no está activado. Prueba con el otro.',
+  'auth/account-exists-with-different-credential': 'Ese correo ya tiene cuenta en KipZone con otro método. Entra con ese método.',
+};
+const SILENT_ERRORS = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'];
+
+let accountBusy = false;
+let accountError = '';
+let accountResetOffer = false;
+let accountEmail = '';
+
+function accountLabel(account) {
+  if (!account) return '';
+  return account.provider === 'google' ? `tu cuenta de Google${account.email ? ` (${account.email})` : ''}` : `tu correo ${account.email}`;
+}
+
+async function saveAccount(method, email, password) {
+  if (accountBusy) return;
+  accountBusy = true;
+  accountError = '';
+  accountResetOffer = false;
+  render();
+  try {
+    const account = await createAccount({ method, email, password });
+    state.account = { email: account.email, provider: account.provider };
+    accountUid = account.uid;
+    track('embudo_cuenta_creada', { metodo: account.provider, existente: account.existing });
+    accountBusy = false;
+    save();
+    next();
+  } catch (error) {
+    accountBusy = false;
+    const code = error && error.code;
+    if (!SILENT_ERRORS.includes(code)) {
+      accountError = ACCOUNT_ERRORS[code] || 'No pudimos guardar tu plan. Vuelve a intentarlo en un momento.';
+      accountResetOffer = ['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(code);
+      track('embudo_cuenta_error', { codigo: code || 'desconocido' });
+    }
+    render();
+  }
+}
+
+function renderAccount() {
+  const goal = goalOf();
+  if (state.account) {
+    return {
+      className: 'value account-screen',
+      body: [
+        header('Tu plan está guardado', 'Listo, tu plan quedó en tu cuenta.', `Entra a la app de KipZone con ${accountLabel(state.account)} y lo vas a encontrar ahí.`),
+      ],
+      cta: { label: 'Continuar', onClick: next },
+    };
+  }
+  const blockedGoogle = inAppBrowser();
+  const email = h('input', { class: 'input', id: 'correo', type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'tu@correo.com', value: accountEmail, oninput: (e) => { accountEmail = e.target.value; } });
+  const password = h('input', { class: 'input', id: 'clave', type: 'password', autocomplete: 'new-password', placeholder: 'Al menos 6 caracteres', minlength: '6' });
+  const submit = (e) => {
+    e.preventDefault();
+    accountEmail = email.value.trim();
+    saveAccount('email', accountEmail, password.value);
+  };
+  return {
+    className: 'value account-screen',
+    body: [
+      header('Guarda tu plan', goal && goal.meters ? `Guarda tu plan para el ${goal.short}.` : 'Guarda tu plan.', 'Crea tu cuenta de KipZone. Después entras a la app con esta misma cuenta y tu plan te estará esperando.'),
+      blockedGoogle
+        ? h('p', { class: 'note account-hint' }, 'Para usar Google, abre esta página en Safari o Chrome (menú ··· → «Abrir en el navegador»). O usa tu correo aquí abajo.')
+        : h('button', { type: 'button', class: 'cta cta-secondary google-button', disabled: accountBusy, onclick: () => saveAccount('google') }, svg('google'), 'Continuar con Google'),
+      !blockedGoogle && h('p', { class: 'divider' }, h('span', {}, 'o con tu correo')),
+      h('form', { class: 'account-form', onsubmit: submit, novalidate: true },
+        h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo'), email),
+        h('label', { class: 'field', for: 'clave' }, h('span', {}, 'Contraseña'), password),
+        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : 'Guardar mi plan')),
+      accountError && h('p', { class: 'note account-error', role: 'alert' }, accountError),
+      accountResetOffer && h('button', {
+        type: 'button',
+        class: 'text-button',
+        onclick: async () => {
+          try {
+            await resetPassword(accountEmail);
+            accountError = `Te enviamos un correo a ${accountEmail} para crear una contraseña nueva.`;
+          } catch (_) {
+            accountError = 'No pudimos enviar el correo. Revisa la dirección y vuelve a intentarlo.';
+          }
+          accountResetOffer = false;
+          render();
+        },
+      }, 'Olvidé mi contraseña'),
+      h('p', { class: 'note' }, 'Si ya tienes cuenta en KipZone, usa la misma y tu plan quedará ahí.'),
+      h('button', { type: 'button', class: 'text-button skip-button', onclick: () => go('paywall') }, 'Ahora no, solo quiero descargar la app'),
+    ],
+  };
+}
+
+// ---- Pantalla final: pagar en la web o descargar ----
+function storeLink(kind, secondary) {
+  return h('a', {
     class: `cta store-button${secondary ? ' cta-secondary' : ''}`,
     href: kind === 'ios' ? APP_STORE : GOOGLE_PLAY,
     onclick: () => {
@@ -966,15 +1076,29 @@ function renderPaywall() {
     },
   }, svg(kind === 'ios' ? 'apple' : 'android'),
   h('span', {}, h('small', {}, kind === 'ios' ? 'Descargar en' : 'Disponible en'), kind === 'ios' ? 'App Store' : 'Google Play'));
+}
 
+function storeButtons(note) {
   const order = platform() === 'android' ? ['android', 'ios'] : ['ios', 'android'];
-  const buttons = [
+  return [
     h('div', { class: 'store-buttons' }, storeLink(order[0]), storeLink(order[1], true)),
-    h('p', { class: 'actions-note' }, 'Descarga gratis · Activas Pro dentro de la app'),
+    note && h('p', { class: 'actions-note' }, note),
   ];
+}
 
+function proFeatures() {
+  return h('ul', { class: 'features' },
+    feature('target', 'Plan del método noruego', 'Adaptado a tu nivel y a tu meta: 5K, 10K, media maratón o maratón.'),
+    feature('zone', 'Tu Zona Dorada', 'Tu ritmo de umbral: la intensidad justa para mejorar sin pasarte.'),
+    feature('watch', 'Las sesiones, en tu Apple Watch', 'Llegan a la app Entrenamiento con alertas de ritmo. Necesitas iPhone con iOS 17 o superior.'),
+    feature('trophy', 'Arenas y ranking', 'Compite en las arenas y sube en el ranking de tu zona.'));
+}
+
+function answersSummary() {
+  const a = state.answers;
+  const goal = goalOf();
   const km = (key) => (a[`${key}Unknown`] ? 'No lo sé' : parseKm(a[key]) != null ? `${parseKm(a[key])} km` : '');
-  const summary = [
+  const rows = [
     ['Objetivo', goal?.label],
     ['Nivel', LEVELS.find((l) => l.value === a.level)?.label],
     ['Días que corres', a.currentDays != null ? String(a.currentDays) : ''],
@@ -989,27 +1113,91 @@ function renderPaywall() {
     ['Carrera', a.hasRace === 'yes' ? dateText(a.raceDate) : a.hasRace === 'no' ? 'Sin carrera prevista' : ''],
     ['Marca reciente', a.refTime ? `${E.DISTANCE_LABELS[a.refMeters]} en ${a.refTime}${a.refSuggested ? ' (sugerida)' : ''}` : ''],
   ].filter((x) => x[1]);
+  return h('details', { class: 'answers' },
+    h('summary', {}, 'Tus respuestas'),
+    h('dl', {}, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])));
+}
 
+let payInApp = false; // «Prefiero pagar en la app»: muestra la descarga
+
+function purchaseUrl() {
+  if (!WEB_PURCHASE_LINK || !state.account || !accountUid) return null;
+  return WEB_PURCHASE_LINK.replace('{uid}', encodeURIComponent(accountUid));
+}
+
+function renderPaywall() {
+  const a = state.answers;
+  const goal = goalOf();
+  if (!state.reachedPaywall) {
+    state.reachedPaywall = true;
+    save();
+  }
+  const url = !payInApp && purchaseUrl();
+
+  // Pago en la web: con cuenta y con el enlace de RevenueCat configurado.
+  if (url) {
+    track('embudo_pago_visto', { objetivo: a.goal, nivel: a.level });
+    return {
+      className: 'paywall',
+      body: [
+        h('span', { class: 'pro-badge' }, 'KipZone Pro'),
+        h('h1', { id: 'titulo' }, 'Activa KipZone Pro y empieza hoy.'),
+        h('p', { class: 'lead' }, goal && goal.meters ? `Tu plan para el ${goal.short} queda activo en la app apenas pagues.` : 'Tu plan queda activo en la app apenas pagues.'),
+        proFeatures(),
+        h('ol', { class: 'steps' },
+          h('li', {}, h('span', {}, h('b', {}, 'Activa KipZone Pro'), ' aquí, con tu tarjeta.')),
+          h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ` y entra con ${accountLabel(state.account)}.`)),
+          h('li', {}, h('span', {}, h('b', {}, 'Abre Coaching'), ': tu plan y tu Pro ya están ahí.'))),
+        answersSummary(),
+        h('button', { type: 'button', class: 'text-button', onclick: () => { payInApp = true; render(); } }, 'Prefiero pagar dentro de la app'),
+      ],
+      custom: [
+        h('a', {
+          class: 'cta',
+          href: url,
+          onclick: () => { track('embudo_pago_click'); send({ storeClick: 'web_checkout' }, true); },
+        }, 'Activar KipZone Pro'),
+        h('p', { class: 'actions-note' }, 'Pago seguro con tarjeta · Cancela cuando quieras'),
+      ],
+    };
+  }
+
+  // Descarga: Pro se activa dentro de la app.
+  track('embudo_descarga_vista', { objetivo: a.goal, nivel: a.level });
+  const login = state.account ? ` y entra con ${accountLabel(state.account)}` : ', e inicia sesión';
   return {
     className: 'paywall',
     body: [
       h('span', { class: 'pro-badge' }, 'KipZone Pro'),
       h('h1', { id: 'titulo' }, 'Descarga KipZone y empieza tu plan.'),
       h('p', { class: 'lead' }, goal && goal.meters ? `Tu plan para el ${goal.short} te espera en la app, con KipZone Pro:` : 'Tu plan te espera en la app, con KipZone Pro:'),
-      h('ul', { class: 'features' },
-        feature('target', 'Plan del método noruego', 'Adaptado a tu nivel y a tu meta: 5K, 10K, media maratón o maratón.'),
-        feature('zone', 'Tu Zona Dorada', 'Tu ritmo de umbral: la intensidad justa para mejorar sin pasarte.'),
-        feature('watch', 'Las sesiones, en tu Apple Watch', 'Llegan a la app Entrenamiento con alertas de ritmo. Necesitas iPhone con iOS 17 o superior.'),
-        feature('trophy', 'Arenas y ranking', 'Compite en las arenas y sube en el ranking de tu zona.')),
+      proFeatures(),
       h('ol', { class: 'steps' },
-        h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ' desde la App Store o Google Play, e inicia sesión.')),
+        h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ` desde la App Store o Google Play${login}.`)),
         h('li', {}, h('span', {}, h('b', {}, 'Activa KipZone Pro'), ' dentro de la app.')),
-        h('li', {}, h('span', {}, h('b', {}, 'Entra a Coaching'), ' y responde Mi objetivo con estas mismas respuestas. Tu plan queda listo.'))),
-      h('details', { class: 'answers' },
-        h('summary', {}, 'Tus respuestas'),
-        h('dl', {}, summary.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))),
+        h('li', {}, h('span', {}, h('b', {}, 'Entra a Coaching'), state.account ? ': tu plan te estará esperando.' : ' y responde Mi objetivo con estas mismas respuestas. Tu plan queda listo.'))),
+      answersSummary(),
     ],
-    custom: buttons,
+    custom: storeButtons('Descarga gratis · Activas Pro dentro de la app'),
+  };
+}
+
+// Vuelta desde el pago de RevenueCat: kipzone.run/plan/?compra=ok
+function renderPurchaseDone() {
+  track('embudo_compra_ok');
+  return {
+    className: 'paywall purchase-done',
+    body: [
+      h('span', { class: 'pro-badge' }, 'KipZone Pro'),
+      h('h1', { id: 'titulo' }, ['Ya eres ', h('span', { class: 'accent' }, 'KipZone Pro'), '.']),
+      h('p', { class: 'lead' }, 'Tu plan y tu suscripción ya están en tu cuenta. Solo falta la app.'),
+      h('ol', { class: 'steps' },
+        h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ' con los botones de abajo.')),
+        h('li', {}, h('span', {}, h('b', {}, 'Entra'), state.account ? ` con ${accountLabel(state.account)}.` : ' con la misma cuenta que creaste aquí.')),
+        h('li', {}, h('span', {}, h('b', {}, 'Abre Coaching'), ': tu plan te está esperando.'))),
+      h('p', { class: 'note' }, 'Te llegará un correo con el recibo y el enlace para administrar o cancelar tu suscripción.'),
+    ],
+    custom: storeButtons('Entra con la misma cuenta para ver tu Pro'),
   };
 }
 
@@ -1045,6 +1233,7 @@ const brandEl = document.querySelector('[data-brand]');
 const progressEl = document.querySelector('[data-progress]');
 
 let state = load();
+let accountUid = null;
 if (!Object.keys(state.utm).length) state.utm = readUtm();
 let goingBack = false;
 
@@ -1061,7 +1250,7 @@ function hasProgress() {
 function resumeStep() {
   const pending = firstUnanswered();
   if (pending !== 'summary') return pending;
-  return ['summary', 'paywall'].includes(savedStep) ? savedStep : 'summary';
+  return ['summary', 'account', 'paywall'].includes(savedStep) ? savedStep : 'summary';
 }
 
 function firstUnanswered() {
@@ -1121,6 +1310,9 @@ window.addEventListener('popstate', (event) => {
 backEl.addEventListener('click', () => window.history.back());
 
 function render() {
+  if (new URLSearchParams(window.location.search).get('compra') === 'ok') {
+    return paint({ kind: 'paywall', id: 'done' }, renderPurchaseDone());
+  }
   if (new URLSearchParams(window.location.search).get('ver') === 'respuestas') {
     return paint({ kind: 'value', id: 'saved' }, renderSavedAnswers());
   }
@@ -1144,7 +1336,7 @@ function paint(screen, view) {
   barTitle.hidden = index < 0;
   barTitle.textContent = index >= 0 ? `${index + 1} de ${qs.length}` : '';
   brandEl.hidden = index >= 0;
-  backEl.style.visibility = screen.kind === 'cover' || screen.kind === 'loading' || screen.id === 'saved' ? 'hidden' : 'visible';
+  backEl.style.visibility = screen.kind === 'cover' || screen.kind === 'loading' || screen.id === 'saved' || screen.id === 'done' ? 'hidden' : 'visible';
 
   screenEl.className = `screen ${view.className || screen.kind}${goingBack ? ' is-back' : ''}`;
   screenEl.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
@@ -1166,3 +1358,17 @@ const savedStep = state.step === 'loading' ? 'summary' : state.step;
 state.step = 'cover';
 window.history.replaceState({ step: 'cover' }, '', window.location.search ? `${window.location.search}#cover` : '#cover');
 render();
+
+// Si ya guardó su plan antes, recupera el ID de su cuenta (para el pago web).
+if (state.account) {
+  currentAccount().then((account) => {
+    if (account) {
+      accountUid = account.uid;
+    } else {
+      // La sesión se cerró en este navegador: hay que volver a guardar.
+      state.account = null;
+      save();
+    }
+    if (['account', 'paywall'].includes(state.step)) render();
+  });
+}

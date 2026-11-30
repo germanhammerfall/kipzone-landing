@@ -319,6 +319,17 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .time-problem { margin: 10px 16px 0; color: var(--danger); font-size: 14px; }
 .time-problem:empty { display: none; }
 
+/* ---- Guarda tu plan ---- */
+.google-button { gap: 10px; }
+.google-button svg { width: 20px; height: 20px; }
+.divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 4px; color: var(--label-2); font-size: 13px; }
+.divider::before, .divider::after { flex: 1; height: .5px; background: var(--separator); content: ""; }
+.account-form { display: grid; gap: 4px; }
+.account-form .cta { margin-top: 16px; }
+.account-error { margin: 14px 0 0; color: var(--danger); font-size: 14px; }
+.account-hint { margin: 0 0 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface); color: var(--label); font-size: 14px; }
+.skip-button { display: block; margin: 20px auto 0; color: var(--label-2); font-weight: 400; }
+
 /* Campo con unidad (km) */
 .input-unit { position: relative; display: block; }
 .input-unit span { position: absolute; top: 50%; right: 16px; color: var(--label-2); font-size: 17px; transform: translateY(-50%); pointer-events: none; }
