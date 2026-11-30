@@ -4,13 +4,16 @@ Sitio estático publicado en `kipzone.run` y servido por Cloudflare.
 
 ## Embudo de KipZone Pro (`/plan/`)
 
-Lo abre el botón «Quiero mejorar mi marca» de la portada. Una pantalla por paso, con estilo de app de Apple (21 páginas):
+Lo abre el botón «Quiero mejorar mi marca» de la portada. Una pantalla por paso, con estilo de app de Apple (22 páginas):
 
 1. Portada «Conquista tu ciudad corriendo».
 2. Las 13 preguntas de «Mi objetivo» de la app, en el mismo orden y con las mismas opciones: objetivo, nivel, días que corres, minutos por semana, volumen semanal (opcional), tirada más larga (opcional), salidas por semana, días disponibles, día de la salida larga (entre los disponibles), duración (1 a 26 semanas), fecha de inicio, fecha de carrera y marca reciente (con el valor sugerido por nivel de la app).
 3. Cuatro pantallas de confianza: el método (con fuentes), tu nivel (Inicio, Base, Método o Más volumen, con las reglas de la app), cómo funciona y prueba social.
 4. «Tu plan»: la semana tipo armada con el motor de la app (`plan/engine.js`), con ritmos de umbral y suave.
-5. Descarga: beneficios de KipZone Pro, sin precios ni planes, y los dos botones (App Store y Google Play; primero el del teléfono de la persona). Pro se activa dentro de la app.
+5. «Guarda tu plan»: crea su cuenta de KipZone con Google o con correo y contraseña. La sesión anónima se convierte en esa cuenta sin cambiar de ID, así sus respuestas quedan en su cuenta; si el correo o el Google ya tenían cuenta, entra con ella. Es la misma cuenta con la que después entra a la app (RevenueCat usa ese mismo ID).
+6. Pago o descarga:
+   - Con `WEB_PURCHASE_LINK` configurado (al inicio de `plan/plan.js`) y cuenta creada: botón «Activar KipZone Pro» que abre el pago web de RevenueCat con el ID de la cuenta. Al pagar, RevenueCat debe volver a `kipzone.run/plan/?compra=ok`, que muestra «Ya eres KipZone Pro» y los botones de descarga.
+   - Sin enlace configurado, o si elige «Prefiero pagar dentro de la app»: pantalla de descarga, y Pro se activa en la app.
 
 Qué se edita al inicio de `plan/plan.js`, sin tocar lo demás:
 

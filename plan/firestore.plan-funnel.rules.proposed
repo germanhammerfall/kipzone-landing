@@ -6,7 +6,8 @@
 //
 // Qué permite: el embudo web kipzone.run/plan/ entra con una sesión anónima
 // de Firebase y guarda UN documento por visitante en
-// plan_funnel_responses/{uid}. Solo ese visitante puede crearlo, leerlo y
+// plan_funnel_responses/{uid}. Si crea su cuenta («Guarda tu plan»), sigue
+// siendo dueño de su documento con esa cuenta. Solo ese visitante puede crearlo, leerlo y
 // actualizarlo; nadie puede listar la colección ni borrar. Las respuestas se
 // revisan en la consola de Firebase o con el Admin SDK, que no pasan por
 // estas reglas.
@@ -14,10 +15,13 @@
 // La sesión anónima no obtiene ningún otro permiso: isSignedIn() de las
 // reglas actuales ya excluye sign_in_provider == 'anonymous'.
 
+    // Dueño del documento: la sesión anónima del embudo o, después de
+    // «Guarda tu plan», su cuenta de KipZone (Google o correo; mismo UID si
+    // se vinculó, o la cuenta que ya existía).
     function isFunnelVisitor(uid) {
       return request.auth != null
         && request.auth.uid == uid
-        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+        && (request.auth.token.firebase.sign_in_provider == 'anonymous' || isSignedIn());
     }
 
     // Las 13 preguntas de «Mi objetivo», en el mismo orden.
@@ -72,7 +76,7 @@
         && d.lastStep is string && d.lastStep.size() <= 20
         && d.reachedPaywall is bool
         && d.platform in ['ios', 'android', 'desktop']
-        && (!('storeClick' in d) || d.storeClick in ['app_store', 'google_play'])
+        && (!('storeClick' in d) || d.storeClick in ['app_store', 'google_play', 'web_checkout'])
         && (!('utm' in d) || validFunnelUtm(d.utm))
         && d.updatedAt == request.time;
     }
