@@ -26,15 +26,10 @@ const PROOF = {
   ],
 };
 
-// La pantalla final no muestra precios: lleva a descargar la app, y KipZone
-// Pro se activa dentro de ella.
-// Pago en la web (opción A), con RevenueCat. Pega aquí el enlace de pago
-// («Web Purchase Link») que te da el panel de RevenueCat y escribe {uid}
-// donde va el ID de la persona, según indique RevenueCat. Mientras esté en
-// null, la pantalla final es la de descarga y Pro se activa en la app.
-// En RevenueCat, la página de «pago exitoso» debe volver a:
-//   https://kipzone.run/plan/?compra=ok
-const WEB_PURCHASE_LINK = null;
+// El enlace de RevenueCat recibe el UID de Firebase para activar Pro
+// en la misma cuenta. Paddle procesa la compra.
+// RevenueCat vuelve a https://kipzone.run/plan/?compra=ok tras la compra.
+const WEB_PURCHASE_LINK = 'https://pay.rev.cat/spbmntpyfdqqwnrf/{uid}';
 
 const APP_STORE = 'https://apps.apple.com/app/id6805294126';
 const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.redsocial';
