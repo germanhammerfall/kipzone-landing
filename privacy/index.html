@@ -27,6 +27,7 @@
     <pre>POLÍTICA DE PRIVACIDAD – KIPZONE
 
 Última actualización: 25-11-2026
+Adenda de Garmin Connect: 05-12-2026
 App: KipZone
 Titular/Operador: Germán Neftalí Carrasco Martínez
 Correo de contacto: gcarrasco80@gmail.com
@@ -85,6 +86,18 @@ Conectividad: información básica de red para operar servicios (sin usarlo para
 Cuando creas o ajustas un plan, KipZone puede procesar las metas y la distancia objetivo, marcas y ritmos, experiencia, volumen de carrera, días disponibles y los registros y evaluaciones que decidas añadir, incluida la frecuencia cardíaca si tú la introduces. El módulo usa estos datos para estimar intensidades, organizar las sesiones, adaptar el calendario y mostrar el progreso.
 
 Los borradores se pueden guardar en tu dispositivo. Las evaluaciones, los registros y los planes que guardas pueden asociarse a tu cuenta y sincronizarse en la infraestructura de KipZone. Esos registros de Coaching se usan para prestarte el servicio de entrenamiento. La frecuencia cardíaca introducida en Coaching es un dato que facilitas tú de forma separada de la importación de entrenamientos de Apple Salud.
+
+1.7 Integración opcional con Garmin Connect
+
+Cuando la integración esté disponible, podrás vincular tu cuenta de Garmin Connect y elegir los permisos que autorizas. El acceso se limita a las actividades y funciones que habilites. Garmin Connect administra tu cuenta de Garmin y su propio tratamiento de datos. Puedes consultar su <a href="https://www.garmin.com/privacy/connect/">política de privacidad</a>.
+
+Importar corridas. Si autorizas el acceso, podremos asociar a tu cuenta de KipZone las corridas que sincronices con Garmin Connect. Usaremos la fecha y hora, duración, distancia, ritmo y, cuando esté disponible y lo autorices, la ruta GPS, para mostrar tu historial y progreso.
+
+Conquistar territorios. Solo si autorizas por separado el uso territorial de tus corridas de Garmin, podremos usar las rutas GPS elegibles para calcular el territorio conquistado. Según tus ajustes de visibilidad, otros usuarios podrán ver el territorio resultante, tu nombre o alias y tu posición en las clasificaciones asociadas. Puedes retirar esa autorización escribiéndonos al correo de contacto.
+
+Enviar entrenamientos al reloj. Si autorizas el envío, podremos compartir con Garmin los entrenamientos de KipZone que elijas sincronizar, incluidos los pasos de la sesión, las recuperaciones y los objetivos de ritmo, para que aparezcan en tu calendario de Garmin Connect y puedas seguirlos desde un dispositivo compatible.
+
+KipZone no vende los datos de Garmin ni los usa para publicidad. El uso de los datos se limita a las funciones que autorizas y al procesamiento técnico necesario para prestarlas, con los proveedores indicados en la sección 5.4. KipZone no utiliza sistemas de IA para procesar estos datos ni utiliza los datos de Garmin o sus derivados para entrenar, evaluar o mejorar modelos de IA. Puedes consultar cómo retirar el consentimiento y ejercer tus derechos en la sección 9.
 
 2) Para qué usamos tus datos
 
@@ -169,6 +182,18 @@ es necesario para investigar fraude, abuso o proteger a usuarios/Operador,
 
 o para ejercer/defender derechos legales.
 
+5.4 Proveedores y destinatarios de la integración con Garmin Connect
+
+Google LLC (Firebase y Google Cloud). Proporciona el alojamiento del backend controlado por KipZone, el procesamiento técnico y el almacenamiento de los registros de actividad vinculados a tu cuenta.
+
+Supabase, Inc. (PostgreSQL y PostGIS). Si autorizas el uso territorial, procesa la geometría GPS de las rutas elegibles y almacena los territorios resultantes.
+
+Mapbox, Inc. Proporciona el mapa base y recibe las solicitudes de teselas necesarias para mostrar el área visible. KipZone dibuja las rutas en el dispositivo, sin enviar a Mapbox los archivos de actividades de Garmin ni el trazado completo de las corridas.
+
+Cloudflare, Inc. Aloja el sitio kipzone.run y, si la autorización de Garmin Connect vuelve a una página de ese dominio, interviene en el transporte de esa solicitud. Los registros de actividad se procesan en el backend descrito arriba.
+
+Garmin recibe los entrenamientos que autorizas enviar a Garmin Connect. Los proveedores técnicos intervienen para prestar las funciones descritas. KipZone no comparte los registros de actividad de Garmin con proveedores de publicidad, análisis de audiencia o servicios de IA.
+
 6) Conservación de datos
 
 Conservamos datos:
@@ -180,6 +205,8 @@ por el tiempo necesario para operar la App y cumplir obligaciones legales,
 o para resolver disputas, prevención de fraude y seguridad.
 
 Puedes solicitar cierre de cuenta y eliminación según el punto 9.
+
+Los datos personales importados desde Garmin Connect se conservan mientras mantengas tu cuenta de KipZone o hasta que solicites su eliminación, lo que ocurra primero, salvo cuando una obligación legal exija su conservación.
 
 7) Seguridad
 
@@ -208,6 +235,10 @@ cambiar visibilidad (ranking/territorios/enlaces) desde los switches de la App c
 eliminar tu cuenta desde Perfil → Editar perfil → Zona de peligro → Eliminar cuenta. Puedes consultar la guía en https://kipzone.run/delete-account/ o pedir ayuda al correo de contacto. Revocar los permisos de una integración impide accesos futuros desde KipZone. Para los datos ya guardados en KipZone, usa los controles de la app o contacta con nosotros.
 
 Puedes contactarnos para ejercer los derechos que te correspondan en tu país. En el Espacio Económico Europeo, pueden incluir acceso, rectificación, supresión, limitación, oposición y portabilidad, además del derecho a retirar el consentimiento y presentar una reclamación ante tu autoridad de protección de datos.
+
+Para revocar el acceso de KipZone a Garmin, abre Garmin Connect y ve a Más → Configuración → Aplicaciones conectadas → KipZone → Desconectar. Esto detiene el acceso posterior de KipZone a tu cuenta de Garmin Connect. Los entrenamientos ya enviados pueden seguir en tu calendario de Garmin Connect y puedes eliminarlos desde allí.
+
+Puedes solicitar acceso, corrección, eliminación o una copia exportable de los datos de Garmin que conserva KipZone escribiendo a <a href="mailto:gcarrasco80@gmail.com">gcarrasco80@gmail.com</a>. También puedes usar ese correo para retirar tu autorización territorial y pedir que se eliminen los datos que ya importaste, incluso después de desconectar Garmin Connect. No es necesario cerrar tu cuenta de KipZone para hacer estas solicitudes.
 
 En algunos casos, podremos conservar datos mínimos por razones de seguridad, cumplimiento o prevención de fraude, conforme a la ley.
 
