@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://us-central1-red-social-1cn89d.cloudfunctions.net; base-uri 'none'; form-action 'none'">
+  <title>Garmin Connect | KipZone</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      color: #f7f8f7;
+      background: #050706;
+      font: 17px/1.6 system-ui, sans-serif;
+    }
+    main {
+      width: min(32rem, calc(100% - 4rem));
+      padding: 1.5rem;
+      border-radius: 1rem;
+      background: #101310;
+    }
+    h1 { margin: 0; color: #d4e600; font-size: 1.5rem; }
+  </style>
+  <script defer src="/integraciones/garmin/callback.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Garmin Connect</h1>
+    <p id="estado" role="status">Estamos verificando la autorización de Garmin Connect.</p>
+    <noscript>Activa JavaScript y vuelve a iniciar la conexión desde KipZone.</noscript>
+  </main>
+</body>
+</html>
