@@ -383,6 +383,14 @@ h3 { font-size: 1.65rem; }
   color: #171006;
 }
 .training-cta:hover { background-color: #ffe5a0; }
+.training-trial { margin-top: 1.5rem; }
+.training-trial .training-cta { margin-top: 0; }
+.training .training-trial-note {
+  margin: .45rem auto 0;
+  color: #f3e2cd;
+  font-size: .9rem;
+}
+.training-trial + .training-visual { margin-top: clamp(1.15rem, 2vw, 1.75rem); }
 .social {
   padding-block: clamp(3rem, 7vw, 5.75rem);
   overflow: hidden;

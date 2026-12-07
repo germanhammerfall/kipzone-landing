@@ -15,8 +15,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&amp;family=DM+Sans:wght@400..800&display=swap">
-  <link rel="stylesheet" href="style.css?v=street-run-11">
+  <link rel="stylesheet" href="style.css?v=street-run-12">
   <script src="script.js?v=street-run-9" defer></script>
+  <link rel="stylesheet" href="beneficios.css?v=1">
+  <script src="beneficios.js?v=1" defer></script>
 </head>
 <body>
   <svg class="icon-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -134,11 +136,62 @@
           <p class="training-promise">Rompe tu récord personal.</p>
           <p>Entrena con un plan inspirado en el método noruego y adaptado a tu nivel y a tu meta, ya sea correr tus 5K más rápidos o preparar tu primer 10K.</p>
         </div>
+        <div class="training-trial">
+          <a class="button training-cta" href="/plan/" aria-describedby="training-trial-note">Comenzar prueba gratuita</a>
+          <p class="training-trial-note" id="training-trial-note">Primera semana gratis. Cancela cuando quieras.</p>
+        </div>
         <figure class="training-visual">
           <img class="training-banner" src="assets/metodo-noruego-kipzone.webp" width="1600" height="900" loading="lazy" decoding="async" alt="Cuatro iPhone con el plan de entrenamiento de KipZone y un Apple Watch con el logo KZ">
-          <figcaption class="watch-copy"><strong>¿Corres con Apple Watch?</strong> Importa tus corridas a KipZone y úsalas para conquistar territorio.</figcaption>
         </figure>
         <a class="button training-cta" href="/plan/">Quiero mejorar mi marca</a>
+      </div>
+    </section>
+
+    <section class="kipzone-benefits" id="beneficios-pro" aria-labelledby="benefits-title" data-benefits>
+      <div class="wrap">
+        <p class="benefits-kicker">KipZone Pro</p>
+        <h2 id="benefits-title">¿Por qué <em>KipZone?</em></h2>
+        <div class="benefits-layout">
+          <div class="benefits-media">
+            <figure class="benefits-figure">
+              <img src="assets/beneficios/plan.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Celular con un plan KipZone y una sesión de doble umbral">
+            </figure>
+            <figure class="benefits-figure" hidden>
+              <img src="assets/beneficios/relojes.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Un reloj Garmin y un Apple Watch para correr">
+            </figure>
+            <figure class="benefits-figure" hidden>
+              <img src="assets/beneficios/arena.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Vista aérea de una arena urbana delimitada en verde">
+            </figure>
+            <figure class="benefits-figure" hidden>
+              <img src="assets/beneficios/social-run.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Grupo de amigos corriendo juntos en un parque">
+            </figure>
+          </div>
+          <div class="benefits-content">
+            <ol class="benefits-list" aria-label="Beneficios de KipZone Pro">
+              <li>
+                <h3><button type="button" class="benefits-option" aria-pressed="true" disabled>Planes de carrera personalizados solo para ti</button></h3>
+                <div class="benefits-track" aria-hidden="true"><span></span></div>
+                <p>Entrena con un plan inspirado en el método noruego de doble umbral, ajustado a tu nivel, tu objetivo y los días que puedes correr.</p>
+              </li>
+              <li>
+                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Sincroniza con Garmin o Apple Watch</button></h3>
+                <div class="benefits-track" aria-hidden="true"><span></span></div>
+                <p>Conecta tu reloj compatible y reúne tus corridas en KipZone.</p>
+              </li>
+              <li>
+                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Deja de perder tu territorio.</button></h3>
+                <div class="benefits-track" aria-hidden="true"><span></span></div>
+                <p>Corre en las pistas y parques más populares de tu ciudad. Cada vuelta suma en el ranking mensual. El territorio es de quien acumule más vueltas.</p>
+              </li>
+              <li>
+                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Organiza Social Runs recurrentes</button></h3>
+                <div class="benefits-track" aria-hidden="true"><span></span></div>
+                <p>Elige los días y la hora y deja programadas tus corridas con amigos. Los territorios que conquisten juntos quedan protegidos durante 72 horas.</p>
+              </li>
+            </ol>
+            <button type="button" class="benefits-playback" hidden>Pausar rotación</button>
+          </div>
+        </div>
       </div>
     </section>
 
