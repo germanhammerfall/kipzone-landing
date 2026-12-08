@@ -244,13 +244,14 @@ async function getFirebaseClient(){
 function emailStorageKey(occurrence){
   return 'kz_event_email_'+eventId+'_'+occurrence;
 }
-function readRequestedEmail(){
+function readEmailDraft(occurrence){
+  const key=emailStorageKey(occurrence);
   try{
-    const saved=JSON.parse(localStorage.getItem(emailStorageKey(requestedOccurrence))||'null');
-    if(saved?.expiresAt>Date.now())return saved.email;
-    localStorage.removeItem(emailStorageKey(requestedOccurrence));
+    const saved=JSON.parse(localStorage.getItem(key)||'null');
+    if(saved?.expiresAt>Date.now()&&typeof saved.email==='string')return saved;
+    localStorage.removeItem(key);
   }catch(_){}
-  return '';
+  return null;
 }
 function authError(error){
   const messages={
@@ -329,12 +330,16 @@ function showEmailForm(message=''){
   panel.innerHTML='<h2>'+(closed||'Inscríbete a esta corrida')+'</h2>'+
     '<p>'+(closed?'Si ya te inscribiste por correo, puedes recuperar tu comprobante.':
       'Te enviaremos un enlace para verificar tu correo y completar la inscripción.')+'</p>'+
-    '<form id="email-form">'+emailField()+
+    '<form id="email-form">'+(closed?'':nameField())+emailField()+
       '<div class="hint" id="email-status" role="status"></div>'+
       '<div id="email-error" class="error" role="alert">'+esc(message)+'</div>'+
       '<button class="cta" type="submit">Enviar enlace por correo</button>'+
     '</form>';
   panel.querySelector('form').addEventListener('submit',sendEmailLink);
+}
+function nameField(fullName=''){
+  return '<div class="field"><label for="fullName">Nombre completo</label>'+
+    '<input id="fullName" name="fullName" autocomplete="name" minlength="3" maxlength="80" required placeholder="Ej: María González" value="'+esc(fullName)+'"></div>';
 }
 function emailField(){
   return '<div class="field"><label for="registration-email">Correo electrónico</label>'+
@@ -345,10 +350,17 @@ async function sendEmailLink(event){
   const form=event.currentTarget;
   const button=form.querySelector('button');
   if(button.disabled)return;
+  const nameInput=form.elements.fullName;
+  const fullName=nameInput?.value.trim().replace(/\s+/g,' ')||'';
   const email=form.elements.email.value.trim();
   const errorBox=form.querySelector('#email-error');
   const status=form.querySelector('#email-status');
   const occurrence=occurrenceKey(eventData.start);
+  if(nameInput&&fullName.length<3){
+    errorBox.textContent='Escribe tu nombre completo.';
+    nameInput.focus();
+    return;
+  }
   button.disabled=true;
   button.textContent='Enviando enlace…';
   errorBox.textContent='';
@@ -360,7 +372,7 @@ async function sendEmailLink(event){
     await sdk.sendSignInLinkToEmail(auth,email,{url:continueUrl.href,handleCodeInApp:true});
     try{
       localStorage.setItem(emailStorageKey(occurrence),JSON.stringify({
-        email,expiresAt:Date.now()+60*60*1000
+        email,fullName,expiresAt:Date.now()+60*60*1000
       }));
     }catch(_){}
     status.textContent='Enviamos un enlace a '+email+'. Ábrelo para continuar. Si no aparece, revisa spam.';
@@ -419,12 +431,14 @@ async function verifyEmail(email){
   const {auth,sdk}=await getFirebaseClient();
   if(!sdk.isSignInWithEmailLink(auth,emailLink))throw new Error('INVALID_EMAIL_LINK');
   const {user}=await sdk.signInWithEmailLink(auth,email,emailLink);
-  if(!user.emailVerified)throw new Error('EMAIL_NOT_VERIFIED');
+  if(!user.emailVerified||!user.email)throw new Error('EMAIL_NOT_VERIFIED');
+  const draft=readEmailDraft(requestedOccurrence);
+  const fullName=draft?.email.toLowerCase()===user.email.toLowerCase()?draft.fullName:'';
   history.replaceState(null,'',cleanEventUrl);
   try{localStorage.removeItem(emailStorageKey(requestedOccurrence));}catch(_){}
-  await resumeRegistration(user.email);
+  await resumeRegistration(user.email,fullName);
 }
-async function resumeRegistration(email){
+async function resumeRegistration(email,fullName){
   try{
     const data=await callRegistration({recoverOnly:true});
     if(data.code!=='registration_missing'){
@@ -435,7 +449,7 @@ async function resumeRegistration(email){
       showEmailForm('No encontramos una inscripción para este correo y esta fecha.');
       return;
     }
-    showRegistrationDetails(email);
+    showRegistrationDetails(email,fullName);
   }catch(err){
     const panel=document.getElementById('registration-panel');
     panel.innerHTML='<h2>Correo verificado</h2><p role="alert">'+esc(registrationError(err))+'</p>'+
@@ -443,16 +457,14 @@ async function resumeRegistration(email){
       '<a class="cta ghost" href="'+esc(cleanEventUrl)+'">Solicitar otro enlace</a>';
     panel.querySelector('button').addEventListener('click',function(){
       this.disabled=true;
-      void resumeRegistration(email);
+      void resumeRegistration(email,fullName);
     });
   }
 }
-function showRegistrationDetails(email){
+function showRegistrationDetails(email,fullName){
   const panel=document.getElementById('registration-panel');
   panel.innerHTML='<h2>Completa tu inscripción</h2><p>Correo verificado: '+esc(email)+'</p>'+
-    '<form id="registration-form">'+
-      '<div class="field"><label for="fullName">Nombre completo</label>'+
-      '<input id="fullName" name="fullName" autocomplete="name" minlength="3" maxlength="80" required placeholder="Ej: María González"></div>'+
+    '<form id="registration-form">'+nameField(fullName)+
       (eventData.requireRut?'<div class="field"><label for="rut">RUT</label>'+
       '<input id="rut" name="rut" maxlength="12" required placeholder="Ej: 12.345.678-5">'+
       '<small>Este evento exige identificación. Tu RUT no aparecerá públicamente.</small></div>':'')+
@@ -695,7 +707,7 @@ async function loadEvent(){
       showEmailForm('La fecha del evento cambió. Solicita un enlace nuevo.');
       return;
     }
-    const email=readRequestedEmail();
+    const email=readEmailDraft(requestedOccurrence)?.email;
     if(email){
       try{await verifyEmail(email);return;}catch(_){}
     }
