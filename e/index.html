@@ -175,6 +175,7 @@ const params = new URLSearchParams(location.search);
 const eventId = (params.get('id') || '').trim();
 const emailLink = params.get('mode') === 'signIn' && params.has('oobCode') ? location.href : '';
 const requestedOccurrence = params.get('fecha');
+const confirmationId = params.get('registro');
 const cleanEventUrl = '/e/?id=' + encodeURIComponent(eventId);
 const app = document.getElementById('app');
 let eventData = null;
@@ -329,8 +330,8 @@ function showEmailForm(message=''){
   const closed=closedRegistration();
   panel.innerHTML='<h2>'+(closed||'Inscríbete a esta corrida')+'</h2>'+
     '<p>'+(closed?'Si ya te inscribiste por correo, puedes recuperar tu comprobante.':
-      'Te enviaremos un enlace para verificar tu correo y completar la inscripción.')+'</p>'+
-    '<form id="email-form">'+(closed?'':nameField())+emailField()+
+      'Te enviaremos un enlace. Al abrirlo, confirmarás tu inscripción y podrás guardar tu QR.')+'</p>'+
+    '<form id="email-form">'+(closed?'':nameField())+emailField()+(closed?'':registrationFields())+
       '<div class="hint" id="email-status" role="status"></div>'+
       '<div id="email-error" class="error" role="alert">'+esc(message)+'</div>'+
       '<button class="cta" type="submit">Enviar enlace por correo</button>'+
@@ -345,6 +346,12 @@ function emailField(){
   return '<div class="field"><label for="registration-email">Correo electrónico</label>'+
     '<input id="registration-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="nombre@correo.com"></div>';
 }
+function registrationFields(){
+  return (eventData.requireRut?'<div class="field"><label for="rut">RUT</label>'+
+    '<input id="rut" name="rut" maxlength="12" required placeholder="Ej: 12.345.678-5">'+
+    '<small>Este evento exige identificación. Tu RUT no aparecerá públicamente.</small></div>':'')+
+    '<label class="consent"><input name="consent" type="checkbox" required><span>Acepto que KipZone y el organizador usen estos datos para gestionar mi inscripción y asistencia. Al confirmar me uniré al chat del evento y seguiré al organizador en KipZone. Leí la <a href="'+PRIVACY+'" target="_blank" rel="noopener">política de privacidad</a>.</span></label>';
+}
 async function sendEmailLink(event){
   event.preventDefault();
   const form=event.currentTarget;
@@ -352,6 +359,7 @@ async function sendEmailLink(event){
   if(button.disabled)return;
   const nameInput=form.elements.fullName;
   const fullName=nameInput?.value.trim().replace(/\s+/g,' ')||'';
+  const rut=normalizeRut(form.elements.rut?.value);
   const email=form.elements.email.value.trim();
   const errorBox=form.querySelector('#email-error');
   const status=form.querySelector('#email-status');
@@ -359,6 +367,10 @@ async function sendEmailLink(event){
   if(nameInput&&fullName.length<3){
     errorBox.textContent='Escribe tu nombre completo.';
     nameInput.focus();
+    return;
+  }
+  if(nameInput&&eventData.requireRut&&!validRut(rut)){
+    errorBox.textContent='Revisa el RUT ingresado.';
     return;
   }
   button.disabled=true;
@@ -369,13 +381,18 @@ async function sendEmailLink(event){
     const {auth,sdk}=await getFirebaseClient();
     const continueUrl=new URL(cleanEventUrl,location.origin);
     continueUrl.searchParams.set('fecha',String(occurrence));
+    if(nameInput){
+      const draft=await callRegistration({prepare:true,email,fullName,rut,consent:form.elements.consent.checked});
+      if(!draft.confirmationId)throw new Error('REGISTRATION_DRAFT_MISSING');
+      continueUrl.searchParams.set('registro',draft.confirmationId);
+    }
     await sdk.sendSignInLinkToEmail(auth,email,{url:continueUrl.href,handleCodeInApp:true});
     try{
       localStorage.setItem(emailStorageKey(occurrence),JSON.stringify({
-        email,fullName,expiresAt:Date.now()+60*60*1000
+        email,expiresAt:Date.now()+60*60*1000
       }));
     }catch(_){}
-    status.textContent='Enviamos un enlace a '+email+'. Ábrelo para continuar. Si no aparece, revisa spam.';
+    status.textContent='Enviamos un enlace a '+email+'. Ábrelo para '+(nameInput?'confirmar tu inscripción':'recuperar tu QR')+'. Si no aparece, revisa spam.';
     button.textContent='Reenviar enlace';
     // Evita reenvíos accidentales y deja que la persona corrija su correo.
     const enableButton=()=>{
@@ -387,7 +404,8 @@ async function sendEmailLink(event){
     form.elements.email.addEventListener('input',enableButton,{once:true});
   }catch(err){
     errorBox.textContent=err?.code?.startsWith('auth/')?authError(err):
-      'No pudimos enviar el enlace. Inténtalo nuevamente.';
+      err?.code==='functions/resource-exhausted'?'Espera unos segundos antes de solicitar otro enlace.':
+      err?.code?.startsWith('functions/')?registrationError(err):'No pudimos enviar el enlace. Inténtalo nuevamente.';
     button.textContent='Enviar enlace por correo';
     button.disabled=false;
   }
@@ -440,6 +458,11 @@ async function verifyEmail(email){
 }
 async function resumeRegistration(email,fullName){
   try{
+    if(confirmationId){
+      document.getElementById('registration-panel').innerHTML='<p role="status">Confirmando tu inscripción…</p>';
+      renderRegisteredTicket(await callRegistration({confirmationId}));
+      return;
+    }
     const data=await callRegistration({recoverOnly:true});
     if(data.code!=='registration_missing'){
       renderRegisteredTicket(data);
@@ -464,11 +487,7 @@ async function resumeRegistration(email,fullName){
 function showRegistrationDetails(email,fullName){
   const panel=document.getElementById('registration-panel');
   panel.innerHTML='<h2>Completa tu inscripción</h2><p>Correo verificado: '+esc(email)+'</p>'+
-    '<form id="registration-form">'+nameField(fullName)+
-      (eventData.requireRut?'<div class="field"><label for="rut">RUT</label>'+
-      '<input id="rut" name="rut" maxlength="12" required placeholder="Ej: 12.345.678-5">'+
-      '<small>Este evento exige identificación. Tu RUT no aparecerá públicamente.</small></div>':'')+
-      '<label class="consent"><input type="checkbox" required><span>Acepto que KipZone y el organizador usen estos datos para gestionar mi inscripción y asistencia a este evento. Leí la <a href="'+PRIVACY+'" target="_blank" rel="noopener">política de privacidad</a>.</span></label>'+
+    '<form id="registration-form">'+nameField(fullName)+registrationFields()+
       '<div class="error" role="alert"></div>'+
       '<button class="cta" type="submit">Confirmar mi inscripción</button>'+
     '</form>';
