@@ -378,21 +378,18 @@ async function sendEmailLink(event){
   errorBox.textContent='';
   status.textContent='';
   try{
-    const {auth,sdk}=await getFirebaseClient();
-    const continueUrl=new URL(cleanEventUrl,location.origin);
-    continueUrl.searchParams.set('fecha',String(occurrence));
-    if(nameInput){
-      const draft=await callRegistration({prepare:true,email,fullName,rut,consent:form.elements.consent.checked});
-      if(!draft.confirmationId)throw new Error('REGISTRATION_DRAFT_MISSING');
-      continueUrl.searchParams.set('registro',draft.confirmationId);
-    }
-    await sdk.sendSignInLinkToEmail(auth,email,{url:continueUrl.href,handleCodeInApp:true});
+    const client=await getFirebaseClient();
+    const send=client.functionsSdk.httpsCallable(client.functions,'sendWebEventRegistrationEmail');
+    const {data}=await send({eventId,occurrence,email,fullName,rut,
+      consent:form.elements.consent?.checked===true,recoverOnly:!nameInput});
+    if(data?.ok!==true)throw new Error('REGISTRATION_EMAIL_FAILED');
     try{
       localStorage.setItem(emailStorageKey(occurrence),JSON.stringify({
         email,expiresAt:Date.now()+60*60*1000
       }));
     }catch(_){}
-    status.textContent='Enviamos un enlace a '+email+'. Ábrelo para '+(nameInput?'confirmar tu inscripción':'recuperar tu QR')+'. Si no aparece, revisa spam.';
+    const subject=nameInput?'Confirma tu inscripción en KipZone':'Recupera tu QR de KipZone';
+    status.textContent='Enviamos «'+subject+'» a '+email+'. Si no aparece, revisa spam.';
     button.textContent='Reenviar enlace';
     // Evita reenvíos accidentales y deja que la persona corrija su correo.
     const enableButton=()=>{
@@ -405,6 +402,7 @@ async function sendEmailLink(event){
   }catch(err){
     errorBox.textContent=err?.code?.startsWith('auth/')?authError(err):
       err?.code==='functions/resource-exhausted'?'Espera unos segundos antes de solicitar otro enlace.':
+      err?.code==='functions/unavailable'?'No pudimos enviar el enlace. Inténtalo nuevamente.':
       err?.code?.startsWith('functions/')?registrationError(err):'No pudimos enviar el enlace. Inténtalo nuevamente.';
     button.textContent='Enviar enlace por correo';
     button.disabled=false;
