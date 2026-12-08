@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Inscripción al evento · KipZone</title>
 <meta name="theme-color" content="#080808">
+<meta name="referrer" content="no-referrer">
   <link rel="icon" href="/favicon.ico?v=20260902-3" sizes="any">
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=20260902-3">
   <link rel="apple-touch-icon" href="/favicon.png?v=20260902-3">
@@ -55,8 +56,6 @@
     border:1.5px solid var(--line);font-weight:700;margin-top:10px}
   .hint{color:var(--soft);font-size:12px;text-align:center;line-height:1.5;margin-top:13px}
   .error{color:var(--danger);font-size:12px;line-height:1.4;margin:10px 0;min-height:17px}
-  .sms-code{text-align:center;letter-spacing:8px;font-size:23px;font-weight:800}
-  .sms-resend{border:0;background:none;color:var(--accent);padding:10px 0;font-size:12px;cursor:pointer}
   .state{padding:64px 8px;text-align:center;color:var(--soft);font-size:14px;line-height:1.5}
   .success{text-align:center}.check{width:58px;height:58px;border-radius:50%;background:var(--accent);
     color:#06120C;display:grid;place-items:center;font-size:30px;font-weight:900;margin:0 auto 15px}
@@ -70,8 +69,6 @@
   .personal-qr{background:#fff;border-radius:18px;padding:18px;width:max-content;max-width:100%;
     margin:20px auto 10px}.personal-qr img,.personal-qr canvas{display:block;max-width:100%}
   .code{font-size:11px;letter-spacing:1.2px;color:var(--soft);text-align:center;margin-top:8px}
-  .spinner{width:18px;height:18px;border:2px solid rgba(6,18,12,.35);
-    border-top-color:#06120C;border-radius:50%;animation:spin .7s linear infinite}
   .wallet-option{margin-top:18px;padding:18px;border:1px solid #3C4B43;border-radius:16px;
     background:#0E1310;text-align:left}.wallet-option h2{margin:0 0 8px}.wallet-option p{margin:0}
   .wallet-option .consent{margin:15px 0}.wallet-cta{background:#000;color:#fff;border:1px solid #5F6963}
@@ -79,7 +76,6 @@
     font-size:11px;line-height:1.45}.wallet-error{min-height:0;margin-bottom:0}
   .apple-wallet-link{display:inline-block;line-height:0;margin:2px 0}.apple-wallet-link img{display:block;width:160px;height:auto;max-width:100%}
   .wallet-option-apple{text-align:center}
-  @keyframes spin{to{transform:rotate(360deg)}}
   @media(max-width:360px){h1{font-size:27px}.card{padding:17px}}
   /* Identidad visual de la portada: negro, lima, cian y wordmark KipZone. */
   :root{--bg:#080808;--surface:#111315;--surface2:#191c1e;--line:rgba(255,255,255,.11);
@@ -139,8 +135,6 @@
   .cta.ghost:hover{background:rgba(255,255,255,.085);border-color:rgba(255,255,255,.24);box-shadow:none}
   .hint{font-size:12px;line-height:1.55;margin:14px auto 0;max-width:440px}
   .error{color:var(--danger);font-size:13px;line-height:1.45;margin:12px 0;min-height:18px}
-  .sms-code{letter-spacing:9px;font-size:25px;font-weight:750;font-variant-numeric:tabular-nums}
-  .sms-resend{padding:12px 0 0;font-size:13px;font-weight:650}.sms-resend:hover{text-decoration:underline;text-underline-offset:3px}
   .state{padding:72px 8px;line-height:1.55}
   .success strong{font-size:25px;letter-spacing:-.7px;margin-bottom:9px}
   .receipt-summary{margin:23px 0 4px;padding:18px;background:rgba(8,8,8,.35);border:1px solid var(--line);border-radius:17px}
@@ -151,7 +145,6 @@
   .receipt-save-fallback img{border-radius:11px}
   .personal-qr{border-radius:20px;padding:16px;margin:23px auto 11px;box-shadow:0 14px 45px rgba(0,0,0,.28)}
   .code{font-size:10px;font-weight:750;letter-spacing:1.4px;margin-top:10px}
-  .spinner{border-color:rgba(8,8,8,.25);border-top-color:#080808}
   .wallet-option{margin-top:21px;padding:20px;border:1px solid rgba(255,255,255,.14);border-radius:19px;background:rgba(8,8,8,.4)}
   .wallet-option .consent{margin:16px 0}.wallet-cta{background:#000;color:#fff;border:1px solid rgba(255,255,255,.3);box-shadow:none}
   .wallet-cta:hover{background:#1a1a1a;box-shadow:none}.wallet-note{margin-top:11px;font-size:12px;line-height:1.5}
@@ -178,15 +171,14 @@ const API_KEY = 'AIzaSyCkjykS147iM4ncwxVm4uU4NGHlaXlUlqE';
 const PLAY = 'https://play.google.com/store/apps/details?id=com.revive.redsocial';
 const PRIVACY = 'https://kipzone.run/privacy/';
 const DB = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents';
-const AUTH_STORAGE = 'kz_web_registration_auth_v1';
-
 const params = new URLSearchParams(location.search);
 const eventId = (params.get('id') || '').trim();
+const emailLink = params.get('mode') === 'signIn' && params.has('oobCode') ? location.href : '';
+const requestedOccurrence = params.get('fecha');
+const cleanEventUrl = '/e/?id=' + encodeURIComponent(eventId);
 const app = document.getElementById('app');
 let eventData = null;
-let phoneVerification = null;
-let phoneSdkPromise = null;
-let phoneRecaptcha = null;
+let firebaseClientPromise = null;
 
 function val(f){
   if (!f) return null;
@@ -208,12 +200,6 @@ function randomToken(){
   const bytes=new Uint8Array(24);crypto.getRandomValues(bytes);
   return btoa(String.fromCharCode.apply(null,bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
-function normalizePhone(v){
-  let n=String(v||'').replace(/\D/g,'');
-  if(n.startsWith('56')) n=n.slice(2);
-  if(n.length===8) n='9'+n;
-  return n.length===9?'+56'+n:'';
-}
 function normalizeRut(v){return String(v||'').replace(/[^0-9kK]/g,'').toUpperCase();}
 function validRut(v){
   const r=normalizeRut(v);if(r.length<8||r.length>9)return false;
@@ -222,119 +208,70 @@ function validRut(v){
   const x=11-(sum%11),expected=x===11?'0':x===10?'K':String(x);
   return dv===expected;
 }
-function occurrenceKey(d){return String(Math.floor(d.getTime()/1000));}
+function occurrenceKey(d){return Math.floor(d.getTime()/1000);}
 function eventDocUrl(){return DB+'/run_events/'+encodeURIComponent(eventId);}
-function registrationId(uid,start){return uid+'_'+occurrenceKey(start);}
-function storageKey(uid,start){return 'kz_registration_'+eventId+'_'+occurrenceKey(start)+'_'+uid;}
-function forgetLegacyRegistration(start){
-  // Las versiones anteriores guardaban la inscripcion con una clave sin el uid,
-  // asi que dos personas en el mismo navegador -o un mismo telefono que cambio
-  // de uid- compartian la entrada. Esa entrada ademas se usaba sin comprobar
-  // que el documento siguiera existiendo, de modo que una inscripcion borrada
-  // en el servidor mandaba a Google Wallet un id muerto y la callable
-  // respondia not-found.
-  try{localStorage.removeItem('kz_registration_'+eventId+'_'+occurrenceKey(start));}catch(_){}
+async function jsonFetch(url){
+  const response=await fetch(url);
+  if(!response.ok){
+    const error=new Error('HTTP_'+response.status);
+    error.status=response.status;
+    throw error;
+  }
+  return response.json();
 }
-function registrationUrl(id){return eventDocUrl()+'/web_registrations/'+encodeURIComponent(id);}
-function registrationCreateUrl(id){return eventDocUrl()+'/web_registrations?documentId='+encodeURIComponent(id);}
-function readAuth(){try{return JSON.parse(localStorage.getItem(AUTH_STORAGE)||'null');}catch(_){return null;}}
-function saveAuth(a){localStorage.setItem(AUTH_STORAGE,JSON.stringify(a));return a;}
-
-async function jsonFetch(url,options){
-  const r=await fetch(url,options);let data={};try{data=await r.json();}catch(_){}
-  if(!r.ok){const e=new Error(data?.error?.message||('HTTP_'+r.status));e.status=r.status;throw e;}
-  return data;
-}
-async function newAnonymousAuth(){
-  const data=await jsonFetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+API_KEY,{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})
-  });
-  return saveAuth({uid:data.localId,idToken:data.idToken,refreshToken:data.refreshToken,
-    expiresAt:Date.now()+(Number(data.expiresIn||3600)-60)*1000});
-}
-async function refreshAuth(a){
-  const body=new URLSearchParams({grant_type:'refresh_token',refresh_token:a.refreshToken});
-  const data=await jsonFetch('https://securetoken.googleapis.com/v1/token?key='+API_KEY,{
-    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()
-  });
-  return saveAuth({uid:data.user_id,idToken:data.id_token,refreshToken:data.refresh_token,
-    expiresAt:Date.now()+(Number(data.expires_in||3600)-60)*1000});
-}
-async function ensureAuth(){
-  const a=readAuth();
-  if(a&&a.idToken&&a.uid&&a.expiresAt>Date.now())return a;
-  if(a&&a.refreshToken){try{return await refreshAuth(a);}catch(_){} }
-  return newAnonymousAuth();
-}
-async function getPhoneSdk(){
-  if(!phoneSdkPromise){
-    phoneSdkPromise=Promise.all([
+async function getFirebaseClient(){
+  if(!firebaseClientPromise){
+    firebaseClientPromise=Promise.all([
       import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
       import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
-      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js'),
-      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
-    ]).then(async function(modules){
-      const appSdk=modules[0],authSdk=modules[1],functionsSdk=modules[2],firestoreSdk=modules[3];
-      const name='kipzone-qr-phone';
-      const existing=appSdk.getApps().find(function(item){return item.name===name;});
-      const phoneApp=existing||appSdk.initializeApp({
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js')
+    ]).then(async function([appSdk,sdk,functionsSdk]){
+      const name='kipzone-qr-email';
+      const firebaseApp=appSdk.getApps().find(item=>item.name===name)||appSdk.initializeApp({
         apiKey:API_KEY,authDomain:'red-social-1cn89d.firebaseapp.com',
         projectId:PROJECT,messagingSenderId:'989094287116',
         appId:'1:989094287116:web:c093e38442ba31030d9b29'
       },name);
-      const auth=authSdk.getAuth(phoneApp);
-      const functions=functionsSdk.getFunctions(phoneApp,'us-central1');
-      const firestore=firestoreSdk.getFirestore(phoneApp);
-      await authSdk.setPersistence(auth,authSdk.inMemoryPersistence);
+      const auth=sdk.getAuth(firebaseApp);
+      await sdk.setPersistence(auth,sdk.inMemoryPersistence);
       auth.languageCode='es';
-      return {auth:auth,sdk:authSdk,functions:functions,functionsSdk:functionsSdk,firestore:firestore,firestoreSdk:firestoreSdk};
-    }).catch(function(err){phoneSdkPromise=null;throw err;});
+      const functions=functionsSdk.getFunctions(firebaseApp,'us-central1');
+      return {auth,sdk,functions,functionsSdk};
+    }).catch(function(err){firebaseClientPromise=null;throw err;});
   }
-  return phoneSdkPromise;
+  return firebaseClientPromise;
 }
-async function sendPhoneCode(phone){
-  const client=await getPhoneSdk();
-  if(!phoneRecaptcha){
-    phoneRecaptcha=new client.sdk.RecaptchaVerifier(client.auth,'recaptcha-container',{
-      size:'invisible',
-      'expired-callback':function(){phoneVerification=null;}
-    });
-  }
+function emailStorageKey(occurrence){
+  return 'kz_event_email_'+eventId+'_'+occurrence;
+}
+function readRequestedEmail(){
   try{
-    const confirmation=await client.sdk.signInWithPhoneNumber(client.auth,phone,phoneRecaptcha);
-    phoneVerification={phone:phone,confirmation:confirmation};
-    return phoneVerification;
-  }catch(err){
-    if(phoneRecaptcha){try{phoneRecaptcha.clear();}catch(_){}}
-    phoneRecaptcha=null;
-    throw err;
-  }
-}
-function phoneError(err){
-  const code=String(err&&err.code||err&&err.message||'').toLowerCase();
-  if(code.includes('invalid-verification-code'))return 'El código ingresado no es correcto. Revisa los seis números.';
-  if(code.includes('code-expired')||code.includes('session-expired'))return 'El código venció. Solicita uno nuevo.';
-  if(code.includes('too-many-requests'))return 'Hay demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
-  if(code.includes('invalid-phone-number'))return 'Escribe un número de teléfono chileno válido.';
-  if(code.includes('quota-exceeded'))return 'El envío de mensajes está temporalmente no disponible.';
-  if(code.includes('unauthorized-domain'))return 'Este dominio todavía no está autorizado para verificar teléfonos.';
-  if(code.includes('operation-not-allowed'))return 'La verificación telefónica todavía no está habilitada en Firebase.';
-  if(code.includes('captcha-check-failed')||code.includes('missing-client-identifier'))return 'No pudimos validar la seguridad del envío. Recarga la página e inténtalo nuevamente.';
+    const saved=JSON.parse(localStorage.getItem(emailStorageKey(requestedOccurrence))||'null');
+    if(saved?.expiresAt>Date.now())return saved.email;
+    localStorage.removeItem(emailStorageKey(requestedOccurrence));
+  }catch(_){}
   return '';
 }
-function fieldString(v){return {stringValue:String(v)};}
-function fieldBool(v){return {booleanValue:!!v};}
-function fieldTime(v){return {timestampValue:v.toISOString()};}
-function tokenIssuedAt(idToken){
-  try{
-    const encoded=String(idToken||'').split('.')[1]||'';
-    const normalized=encoded.replace(/-/g,'+').replace(/_/g,'/');
-    const payload=JSON.parse(atob(normalized));
-    const issuedAt=Number(payload.iat)*1000;
-    if(Number.isFinite(issuedAt)&&issuedAt>0)return new Date(issuedAt);
-  }catch(_){}
-  // Leave a small safety margin when a device clock is slightly ahead.
-  return new Date(Date.now()-60000);
+function authError(error){
+  const messages={
+    'auth/invalid-email':'Revisa la dirección de correo.',
+    'auth/invalid-action-code':'El enlace venció, ya se usó o no corresponde a este correo.',
+    'auth/expired-action-code':'El enlace venció. Solicita uno nuevo.',
+    'auth/too-many-requests':'Espera unos minutos antes de volver a intentarlo.',
+    'auth/quota-exceeded':'El envío de correos está temporalmente no disponible.',
+    'auth/network-request-failed':'Revisa tu conexión e inténtalo nuevamente.'
+  };
+  return messages[error?.code]||'No pudimos verificar tu correo. Inténtalo nuevamente.';
+}
+function registrationError(error){
+  const messages={
+    'functions/resource-exhausted':'Entradas agotadas. Ya se ocuparon todos los cupos.',
+    'functions/failed-precondition':'La inscripción no está disponible para esta fecha. Si cambió, solicita un enlace nuevo.',
+    'functions/permission-denied':'No pudimos validar tu inscripción. Solicita un enlace nuevo.',
+    'functions/unauthenticated':'Confirma tu correo para continuar.',
+    'functions/invalid-argument':'Revisa tus datos e inténtalo nuevamente.'
+  };
+  return messages[error?.code]||'No pudimos completar la inscripción. Inténtalo nuevamente.';
 }
 
 function renderError(message,details){
@@ -374,135 +311,175 @@ function renderEvent(doc){
     (e.image?'<div class="hero-frame"><img class="hero" src="'+esc(e.image)+'" alt="Imagen de '+esc(e.title)+'"><div class="hero-title"><h1>'+esc(e.title)+'</h1></div></div>':'<h1>'+esc(e.title)+'</h1>')+
     '<div class="event-details"><div class="meta"><span class="meta-icon" aria-hidden="true">◷</span><div><b>'+esc(fecha(e.start))+'</b></div></div>'+
     (e.address?'<div class="meta"><span class="meta-icon" aria-hidden="true">⌖</span><div>'+esc(e.address)+'</div></div>':'')+'</div>'+
-    ((!e.enabled||e.closed||e.soldOut)?
-      '<div class="card"><h2>'+(e.soldOut?'Entradas agotadas':'Inscripciones cerradas')+'</h2><p>'+(e.soldOut?'Ya se ocuparon los '+e.ticketCapacity+' cupos disponibles.':'El organizador cerró la inscripción web para esta fecha.')+'</p></div>':
-      registrationForm(e))+
+    '<section id="registration-panel" class="card">'+
+    (emailLink?'<p role="status">Verificando el enlace de correo…</p>':'')+'</section>'+
     '<a class="cta ghost" href="'+PLAY+'" target="_blank" rel="noopener noreferrer">Descargar KipZone en Google Play</a>'+
     '<div class="hint">La app te permite registrar tu recorrido y conquistar territorio para este evento.</div>'+
-    '<a class="cta ghost" href="'+esc(location.href)+'">Ya tengo KipZone</a>';
+    '<a class="cta ghost" href="'+esc(cleanEventUrl)+'">Ya tengo KipZone</a>';
   document.title=e.title+' · KipZone';
-  if(e.enabled&&!e.closed&&!e.soldOut) document.getElementById('registration-form').addEventListener('submit',submitRegistration);
 }
-function registrationForm(e){
-  return '<section class="card"><h2>Inscríbete a esta corrida</h2>'+
-    '<p>Deja tus datos y confirma tu teléfono con el código que recibirás por SMS.</p>'+
-    '<form id="registration-form" novalidate>'+
-      '<div class="field"><label for="fullName">Nombre completo</label>'+
-      '<input id="fullName" name="fullName" autocomplete="name" maxlength="80" required placeholder="Ej: María González"></div>'+
-      '<div class="field"><label for="phone">Teléfono</label>'+
-      '<input id="phone" name="phone" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="Ej: +56 9 1234 5678">'+
-      '<small>El organizador podrá usarlo solo para coordinar esta corrida.</small></div>'+
-      (e.requireRut?'<div class="field"><label for="rut">RUT</label>'+
-      '<input id="rut" name="rut" inputmode="text" maxlength="12" required placeholder="Ej: 12.345.678-5">'+
-      '<small>Este evento exige identificación. Tu RUT no aparecerá públicamente.</small></div>':'')+
-      '<label class="consent"><input id="consent" type="checkbox" required><span>Acepto que KipZone y el organizador usen estos datos para gestionar mi inscripción y asistencia a este evento. Leí la <a href="'+PRIVACY+'" target="_blank" rel="noopener">política de privacidad</a>.</span></label>'+
-      '<div id="sms-step" class="field" hidden><label for="smsCode">Código de seis números</label>'+
-      '<input id="smsCode" class="sms-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">'+
-      '<small id="sms-hint">Escribe el código recibido por mensaje de texto.</small>'+
-      '<button id="resend-code" class="sms-resend" type="button">Reenviar código</button></div>'+
-      '<div id="recaptcha-container"></div>'+
-      '<div id="form-error" class="error" role="alert"></div>'+
-      '<button id="submit" class="cta" type="submit">Recibir código por SMS</button>'+
-    '</form></section>';
+function closedRegistration(){
+  if(eventData.soldOut)return 'Entradas agotadas';
+  if(!eventData.enabled||eventData.closed)return 'Inscripciones cerradas';
+  return '';
 }
-async function submitRegistration(ev){
-  ev.preventDefault();
-  const errorBox=document.getElementById('form-error'),button=document.getElementById('submit');
+function showEmailForm(message=''){
+  const panel=document.getElementById('registration-panel');
+  const closed=closedRegistration();
+  panel.innerHTML='<h2>'+(closed||'Inscríbete a esta corrida')+'</h2>'+
+    '<p>'+(closed?'Si ya te inscribiste por correo, puedes recuperar tu comprobante.':
+      'Te enviaremos un enlace para verificar tu correo y completar la inscripción.')+'</p>'+
+    '<form id="email-form">'+emailField()+
+      '<div class="hint" id="email-status" role="status"></div>'+
+      '<div id="email-error" class="error" role="alert">'+esc(message)+'</div>'+
+      '<button class="cta" type="submit">Enviar enlace por correo</button>'+
+    '</form>';
+  panel.querySelector('form').addEventListener('submit',sendEmailLink);
+}
+function emailField(){
+  return '<div class="field"><label for="registration-email">Correo electrónico</label>'+
+    '<input id="registration-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="nombre@correo.com"></div>';
+}
+async function sendEmailLink(event){
+  event.preventDefault();
+  const form=event.currentTarget;
+  const button=form.querySelector('button');
+  if(button.disabled)return;
+  const email=form.elements.email.value.trim();
+  const errorBox=form.querySelector('#email-error');
+  const status=form.querySelector('#email-status');
+  const occurrence=occurrenceKey(eventData.start);
+  button.disabled=true;
+  button.textContent='Enviando enlace…';
   errorBox.textContent='';
-  const fullName=document.getElementById('fullName').value.trim().replace(/\s+/g,' ');
-  const phone=normalizePhone(document.getElementById('phone').value);
-  const rutInput=document.getElementById('rut');const rut=rutInput?normalizeRut(rutInput.value):'';
-  if(fullName.length<3){errorBox.textContent='Escribe tu nombre completo.';return;}
-  if(!phone){errorBox.textContent='Escribe un teléfono chileno válido.';return;}
-  if(eventData.requireRut&&!validRut(rut)){errorBox.textContent='Revisa el RUT ingresado.';return;}
-  if(!document.getElementById('consent').checked){errorBox.textContent='Debes aceptar el uso de datos para gestionar esta inscripción.';return;}
-  if(!phoneVerification||phoneVerification.phone!==phone){
-    button.disabled=true;button.innerHTML='<span class="spinner"></span> Enviando código…';
-    try{
-      await sendPhoneCode(phone);
-      document.getElementById('sms-step').hidden=false;
-      document.getElementById('sms-hint').textContent='Enviamos un código de seis números al '+phone+'.';
-      document.getElementById('smsCode').value='';
-      document.getElementById('smsCode').focus();
-      document.getElementById('resend-code').onclick=async function(){
-        phoneVerification=null;
-        document.getElementById('smsCode').value='';
-        await submitRegistration({preventDefault:function(){}});
-      };
-      button.textContent='Confirmar mi inscripción';
-    }catch(err){
-      console.error('No fue posible enviar el código SMS:',err);
-      errorBox.textContent=phoneError(err)||'No pudimos enviar el código. Revisa tu número e inténtalo nuevamente.';
-      button.textContent='Recibir código por SMS';
-    }
-    button.disabled=false;
-    return;
-  }
-  const code=document.getElementById('smsCode').value.replace(/\D/g,'');
-  if(!/^[0-9]{6}$/.test(code)){errorBox.textContent='Escribe los seis números del código recibido.';return;}
-  button.disabled=true;button.innerHTML='<span class="spinner"></span> Verificando e inscribiendo…';
+  status.textContent='';
   try{
-    const verified=await phoneVerification.confirmation.confirm(code);
-    const user=verified.user;
-    if(normalizePhone(user.phoneNumber)!==phone)throw new Error('PHONE_NUMBER_MISMATCH');
-    const idToken=await user.getIdToken(true);
-    const firebaseClient=await getPhoneSdk();
-    const auth=saveAuth({uid:user.uid,idToken:idToken,refreshToken:user.refreshToken,
-      expiresAt:Date.now()+55*60*1000,phone:phone,provider:'phone'});
-    const id=registrationId(auth.uid,eventData.start);
-    forgetLegacyRegistration(eventData.start);
-    const registrationRef=firebaseClient.firestoreSdk.doc(firebaseClient.firestore,'run_events',eventId,'web_registrations',id);
-    // El documento en Firestore es la unica fuente de verdad.
-    //
-    // El id es determinista (uid + inicio de la ocurrencia) y el uid lo fija el
-    // numero de telefono, asi que quien se inscribio en el PC y abre el enlace
-    // en el movil apunta al MISMO documento. Consultarlo antes de escribir
-    // cubre tres casos de una sola vez: reinscripcion desde otro dispositivo,
-    // recarga de la pagina y reintento despues de un error. Sin esta consulta
-    // el setDoc deja de ser un create y Firestore lo evalua como update, que
-    // solo permite el organizador: 403, y la pagina lo traducia a "la
-    // inscripcion todavia no esta habilitada para este evento", que hacia
-    // pensar en un problema de configuracion del evento.
-    //
-    // No es un caso raro: es lo que pasa siempre que alguien se inscribe en un
-    // sitio y quiere su QR en otro, que es justo lo que necesita al llegar a
-    // la corrida.
-    //
-    // localStorage nunca decide nada aqui. Es solo una cache por navegador y
-    // puede apuntar a un documento que ya no existe; cuando eso pasaba, la
-    // tarjeta de Google Wallet se pedia con un id muerto y la callable
-    // respondia not-found.
-    //
-    // Las reglas permiten leer la inscripcion propia (allow get exige que
-    // authUid coincida con el uid del token). Si la lectura falla da igual el
-    // motivo -no existe, o el token todavia no vale-: se sigue al create.
-    let token='',displayName=fullName;
+    const {auth,sdk}=await getFirebaseClient();
+    const continueUrl=new URL(cleanEventUrl,location.origin);
+    continueUrl.searchParams.set('fecha',String(occurrence));
+    await sdk.sendSignInLinkToEmail(auth,email,{url:continueUrl.href,handleCodeInApp:true});
     try{
-      const existing=await firebaseClient.firestoreSdk.getDoc(registrationRef);
-      const existingData=existing.exists()?existing.data():null;
-      if(existingData&&existingData.personalQrToken){
-        token=existingData.personalQrToken;
-        displayName=existingData.fullName||fullName;
-      }
+      localStorage.setItem(emailStorageKey(occurrence),JSON.stringify({
+        email,expiresAt:Date.now()+60*60*1000
+      }));
     }catch(_){}
-    if(!token){
-      token=randomToken();
-      const register=firebaseClient.functionsSdk.httpsCallable(firebaseClient.functions,'registerWebEventParticipant');
-      const response=await register({eventId:eventId,fullName:fullName,rut:rut,personalQrToken:token});
-      if(response.data?.ok!==true)throw new Error('REGISTRATION_FAILED');
-      token=String(response.data.personalQrToken||token);
-      displayName=String(response.data.fullName||fullName);
-      if(String(response.data.registrationId||'')!==id)throw new Error('REGISTRATION_ID_MISMATCH');
-    }
-    try{localStorage.setItem(storageKey(auth.uid,eventData.start),JSON.stringify({id:id,token:token}));}catch(_){}
-    renderSuccess(id,token,displayName);
+    status.textContent='Enviamos un enlace a '+email+'. Ábrelo para continuar. Si no aparece, revisa spam.';
+    button.textContent='Reenviar enlace';
+    // Evita reenvíos accidentales y deja que la persona corrija su correo.
+    const enableButton=()=>{
+      button.disabled=false;
+      form.elements.email.removeEventListener('input',enableButton);
+      clearTimeout(resendTimer);
+    };
+    const resendTimer=setTimeout(enableButton,30000);
+    form.elements.email.addEventListener('input',enableButton,{once:true});
   }catch(err){
-    console.error('No fue posible confirmar la inscripción por SMS:',err);
-    if(err.code==='functions/resource-exhausted')errorBox.textContent='Entradas agotadas. Ya se ocuparon todos los cupos disponibles.';
-    else if(err.status===409)errorBox.textContent='Tu inscripción para esta fecha ya fue registrada.';
-    else if(err.status===403)errorBox.textContent='La inscripción todavía no está habilitada para este evento.';
-    else errorBox.textContent=phoneError(err)||'No pudimos completar la inscripción. Revisa el código e inténtalo nuevamente.';
-    button.disabled=false;button.textContent='Confirmar mi inscripción';
+    errorBox.textContent=err?.code?.startsWith('auth/')?authError(err):
+      'No pudimos enviar el enlace. Inténtalo nuevamente.';
+    button.textContent='Enviar enlace por correo';
+    button.disabled=false;
+  }
+}
+function showEmailConfirmation(){
+  const panel=document.getElementById('registration-panel');
+  panel.innerHTML='<h2>Confirma tu correo</h2>'+
+    '<p>Escribe la misma dirección a la que enviamos el enlace.</p>'+
+    '<form>'+emailField()+
+      '<div class="error" role="alert"></div>'+
+      '<button class="cta" type="submit">Verificar correo</button>'+
+    '</form><a class="cta ghost" href="'+esc(cleanEventUrl)+'">Solicitar otro enlace</a>';
+  panel.querySelector('form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    const button=form.querySelector('button');
+    if(button.disabled)return;
+    button.disabled=true;
+    button.textContent='Verificando…';
+    try{
+      await verifyEmail(form.elements.email.value.trim());
+    }catch(err){
+      form.querySelector('.error').textContent=authError(err);
+      button.disabled=false;
+      button.textContent='Verificar correo';
+    }
+  });
+}
+async function callRegistration(details){
+  const client=await getFirebaseClient();
+  const register=client.functionsSdk.httpsCallable(client.functions,'registerWebEventParticipant');
+  const {data}=await register({eventId,occurrence:occurrenceKey(eventData.start),...details});
+  if(data?.ok!==true)throw new Error('REGISTRATION_FAILED');
+  return data;
+}
+function renderRegisteredTicket(data){
+  if(!data.registrationId||!data.personalQrToken)throw new Error('REGISTRATION_TICKET_MISSING');
+  renderSuccess(data.registrationId,data.personalQrToken,data.fullName);
+}
+async function verifyEmail(email){
+  const {auth,sdk}=await getFirebaseClient();
+  if(!sdk.isSignInWithEmailLink(auth,emailLink))throw new Error('INVALID_EMAIL_LINK');
+  const {user}=await sdk.signInWithEmailLink(auth,email,emailLink);
+  if(!user.emailVerified)throw new Error('EMAIL_NOT_VERIFIED');
+  history.replaceState(null,'',cleanEventUrl);
+  try{localStorage.removeItem(emailStorageKey(requestedOccurrence));}catch(_){}
+  await resumeRegistration(user.email);
+}
+async function resumeRegistration(email){
+  try{
+    const data=await callRegistration({recoverOnly:true});
+    if(data.code!=='registration_missing'){
+      renderRegisteredTicket(data);
+      return;
+    }
+    if(closedRegistration()){
+      showEmailForm('No encontramos una inscripción para este correo y esta fecha.');
+      return;
+    }
+    showRegistrationDetails(email);
+  }catch(err){
+    const panel=document.getElementById('registration-panel');
+    panel.innerHTML='<h2>Correo verificado</h2><p role="alert">'+esc(registrationError(err))+'</p>'+
+      '<button class="cta" type="button">Reintentar</button>'+
+      '<a class="cta ghost" href="'+esc(cleanEventUrl)+'">Solicitar otro enlace</a>';
+    panel.querySelector('button').addEventListener('click',function(){
+      this.disabled=true;
+      void resumeRegistration(email);
+    });
+  }
+}
+function showRegistrationDetails(email){
+  const panel=document.getElementById('registration-panel');
+  panel.innerHTML='<h2>Completa tu inscripción</h2><p>Correo verificado: '+esc(email)+'</p>'+
+    '<form id="registration-form">'+
+      '<div class="field"><label for="fullName">Nombre completo</label>'+
+      '<input id="fullName" name="fullName" autocomplete="name" minlength="3" maxlength="80" required placeholder="Ej: María González"></div>'+
+      (eventData.requireRut?'<div class="field"><label for="rut">RUT</label>'+
+      '<input id="rut" name="rut" maxlength="12" required placeholder="Ej: 12.345.678-5">'+
+      '<small>Este evento exige identificación. Tu RUT no aparecerá públicamente.</small></div>':'')+
+      '<label class="consent"><input type="checkbox" required><span>Acepto que KipZone y el organizador usen estos datos para gestionar mi inscripción y asistencia a este evento. Leí la <a href="'+PRIVACY+'" target="_blank" rel="noopener">política de privacidad</a>.</span></label>'+
+      '<div class="error" role="alert"></div>'+
+      '<button class="cta" type="submit">Confirmar mi inscripción</button>'+
+    '</form>';
+  panel.querySelector('form').addEventListener('submit',submitRegistration);
+}
+async function submitRegistration(event){
+  event.preventDefault();
+  const form=event.currentTarget;
+  const errorBox=form.querySelector('.error'),button=form.querySelector('button');
+  if(button.disabled)return;
+  errorBox.textContent='';
+  const fullName=form.elements.fullName.value.trim().replace(/\s+/g,' ');
+  const rut=normalizeRut(form.elements.rut?.value);
+  if(fullName.length<3){errorBox.textContent='Escribe tu nombre completo.';return;}
+  if(eventData.requireRut&&!validRut(rut)){errorBox.textContent='Revisa el RUT ingresado.';return;}
+  button.disabled=true;
+  button.textContent='Confirmando inscripción…';
+  try{
+    renderRegisteredTicket(await callRegistration({fullName,rut,personalQrToken:randomToken()}));
+  }catch(err){
+    errorBox.textContent=registrationError(err);
+    button.disabled=false;
+    button.textContent='Confirmar mi inscripción';
   }
 }
 function receiptLines(context,text,maxWidth){
@@ -640,11 +617,11 @@ function renderSuccess(id,token,name){
 }
 // Mensajes por codigo de la callable. Se mapean aqui, en el cliente, para no
 // mostrar nunca el texto que viene del backend: el codigo basta para saber que
-// paso y no lleva telefono, nombre, QR ni claves.
+// paso y evita exponer datos de la inscripción.
 const WALLET_MESSAGES={
   'functions/not-found':'No encontramos tu inscripcion para este evento.',
-  'functions/permission-denied':'Esta inscripcion pertenece a otro telefono o no esta activa.',
-  'functions/unauthenticated':'Confirma tu telefono para obtener la entrada.',
+  'functions/permission-denied':'Esta inscripción pertenece a otra cuenta o ya no está activa.',
+  'functions/unauthenticated':'Confirma tu correo para obtener la entrada.',
   'functions/failed-precondition':'Este evento todavia no tiene Google Wallet habilitado.',
   'functions/invalid-argument':'Los datos de la inscripcion no son validos.',
   'functions/already-exists':'Ya existe una entrada distinta para esta inscripcion.',
@@ -681,7 +658,7 @@ async function startWalletIfEnabled(registrationId,personalQrToken){
   const root=document.getElementById('wallet-option');
   if(!root)return;
   try{
-    const client=await getPhoneSdk();
+    const client=await getFirebaseClient();
     const create=client.functionsSdk.httpsCallable(client.functions,'createGoogleWalletEventTicket');
     const response=await create({eventId:eventId,registrationId:registrationId,personalQrToken:personalQrToken});
     if(response.data?.available===false){
@@ -709,7 +686,20 @@ async function startWalletIfEnabled(registrationId,personalQrToken){
 async function loadEvent(){
   if(!eventId){renderError('Este enlace no identifica un evento.');return;}
   try{
-    const doc=await jsonFetch(eventDocUrl());renderEvent(doc);
+    const doc=await jsonFetch(eventDocUrl());
+    renderEvent(doc);
+    if(!document.getElementById('registration-panel'))return;
+    if(!emailLink){showEmailForm();return;}
+    if(requestedOccurrence!==String(occurrenceKey(eventData.start))){
+      history.replaceState(null,'',cleanEventUrl);
+      showEmailForm('La fecha del evento cambió. Solicita un enlace nuevo.');
+      return;
+    }
+    const email=readRequestedEmail();
+    if(email){
+      try{await verifyEmail(email);return;}catch(_){}
+    }
+    showEmailConfirmation();
   }catch(err){
     if(err.status===404) renderError('Este evento ya no está disponible.');
     else if(err.status===403) renderError('La inscripción pública todavía no está habilitada para este evento.','El organizador debe publicar las reglas de acceso del evento.');
