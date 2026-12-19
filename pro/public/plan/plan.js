@@ -29,7 +29,10 @@ const PROOF = {
 // El enlace de RevenueCat recibe el UID de Firebase para activar Pro
 // en la misma cuenta. Paddle procesa la compra.
 // RevenueCat vuelve a https://pro.kipzone.run/plan/?compra=ok tras la compra.
-const WEB_PURCHASE_LINK = 'https://pay.rev.cat/spbmntpyfdqqwnrf/{uid}';
+// Pago web en pausa: Paddle no aprobó la cuenta, así que el plan lleva a
+// descargar la app y activar Pro ahí. Para volver a cobrar en la web, pon
+// de nuevo 'https://pay.rev.cat/spbmntpyfdqqwnrf/{uid}'.
+const WEB_PURCHASE_LINK = '';
 
 const APP_STORE = 'https://apps.apple.com/app/id6805294126';
 const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.redsocial';
