@@ -1,0 +1,17 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // Sitio de KipZone Pro en pro.kipzone.run: solo la suscripción que se
+  // vende con Paddle (portada, precios, plan/pago y páginas legales).
+  // Sin organizadores ni eventos, que siguen en kipzone.run.
+  "name": "kipzone-pro",
+  "compatibility_date": "2026-07-01",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./public"
+  },
+  "routes": [
+    { "pattern": "pro.kipzone.run", "custom_domain": true }
+  ]
+}
