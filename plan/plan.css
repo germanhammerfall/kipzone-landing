@@ -524,3 +524,32 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
   .funnel { padding-top: 24px; }
   body[data-kind="cover"] .funnel { overflow: hidden; border-radius: 28px; min-height: calc(100dvh - 48px); margin-block: 24px; padding-top: 0; }
 }
+
+/* ---- Encuesta v3: las mismas preguntas de la app ---- */
+.segments-small .segment { height: 52px; font-size: 19px; }
+.segment:disabled { opacity: .35; cursor: default; }
+.field-label { margin: 22px 0 10px 16px; color: var(--label-2); font-size: 13px; text-transform: uppercase; letter-spacing: .02em; }
+h1 + .field-label { margin-top: 24px; }
+.lead + .field-label { margin-top: 6px; }
+.hint { margin: 14px 4px 0; color: var(--label-2); font-size: 15px; }
+.spaced { margin-top: 20px; }
+.dim { transition: opacity .2s ease; }
+.dim.is-off { opacity: .3; pointer-events: none; }
+.lead-text { width: auto; min-width: 40px; padding: 0 8px; font-family: var(--display); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.row[aria-checked="true"] .lead-text { background: var(--accent); color: var(--accent-ink); }
+.badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: rgba(212, 245, 0, .16); color: var(--accent); font-size: 12px; font-weight: 600; vertical-align: 2px; }
+.date-row { position: relative; }
+.date-overlay { position: absolute; bottom: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sub-choice { padding: 2px 16px 14px 16px; }
+.sub-choice .segment { height: 44px; font-size: 16px; }
+.account-buttons { display: grid; gap: 10px; }
+.apple-button { gap: 10px; background: #fff; color: #000; }
+.apple-button svg { width: 20px; height: 20px; }
+.account-buttons + .account-form { margin-top: 8px; }
+.plan-card { margin: 0 0 16px; padding: 18px; border: 1.2px solid rgba(212, 245, 0, .5); border-radius: 20px; background: linear-gradient(135deg, #1b240a, #111310); box-shadow: 0 0 26px rgba(212, 245, 0, .14); }
+.plan-card-title { margin: 0 0 10px; font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.plan-card-title span { color: var(--accent); }
+.plan-card ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.plan-card li { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.plan-card li svg { flex: 0 0 auto; width: 19px; height: 19px; color: var(--accent); }
+

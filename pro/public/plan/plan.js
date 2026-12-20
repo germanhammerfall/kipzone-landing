@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=1';
-import { sendAnswers, createAccount, currentAccount, resetPassword } from './firebase-respuestas.js?v=4';
+import { sendAnswers, createAccount, currentAccount, resetPassword } from './firebase-respuestas.js?v=5';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -40,11 +40,15 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.re
 // =====================================================================
 // 2. RESPUESTAS GUARDADAS
 // =====================================================================
-// En el navegador de cada persona, 30 días, con el nombre de abajo. Para
-// verlas en tu navegador: pro.kipzone.run/plan/?ver=respuestas
-// Además se copian en Firebase (plan/firebase-respuestas.js).
+// Las MISMAS preguntas que el onboarding de la app, con el mismo formato
+// (OnboardingPlanAnswers.toJson del repo kipzone-app). Contrato:
+// kipzone-app/docs/onboarding/contrato_respuestas_plan_v3.md
+// Se guardan en el navegador (30 días) y en Firebase
+// (plan_funnel_responses/{uid}, v3). La app las toma cuando la persona
+// contrata Premium y arma con ellas su plan diario.
+// Para verlas en tu navegador: pro.kipzone.run/plan/?ver=respuestas
 
-const STORAGE_KEY = 'kipzone-embudo-v2';
+const STORAGE_KEY = 'kipzone-embudo-v3';
 const MAX_AGE = 30 * 86400000;
 
 const UTM_KEYS = ['source', 'medium', 'campaign', 'content'];
@@ -58,40 +62,78 @@ function readUtm() {
   return utm;
 }
 
-// Una clave por pregunta (13), en el orden del cuestionario de la app.
+// Mismos campos y valores iniciales que la app.
 function emptyAnswers() {
   return {
-    goal: null, // 1
-    level: null, // 2
-    currentDays: null, // 3
-    minutes: null, // 4
-    weeklyKm: '', weeklyKmUnknown: false, // 5
-    longestKm: '', longestKmUnknown: false, // 6
-    sessions: null, // 7
-    availableDays: [], // 8
-    longRunDay: null, // 9
-    weeks: null, // 10
-    startDate: '', // 11
-    hasRace: null, raceDate: '', // 12
-    refMeters: 5000, refTime: '', refSuggested: true, refConfirmed: false, // 13
+    v: 1,
+    goal: null,
+    experience: null,
+    currentDays: null,
+    minutesPerRun: null,
+    referenceMeters: 5000,
+    referenceSeconds: null,
+    referenceUnknown: false,
+    weeklySessions: null,
+    availableDays: [],
+    longRunDay: null,
+    longRunAnswered: false,
+    startDate: null,
+    weeks: null,
+    raceDay: null,
+    withRace: null,
+    goalSeconds: null,
+    goalTimeAnswered: false,
+    includeStrength: null,
+    strengthLevel: null,
+    strengthFocus: null,
+    strengthMinutes: 30,
+    strengthPerWeek: null,
+    strengthDays: [],
+    gear: [],
+    dumbbellUnits: 2,
   };
 }
 
 function load() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved && saved.version === 2 && Date.now() - saved.savedAt < MAX_AGE) {
-      return { step: saved.step, answers: { ...emptyAnswers(), ...saved.answers }, utm: saved.utm || {}, reachedPaywall: !!saved.reachedPaywall, account: saved.account || null };
+    if (saved && saved.version === 3 && Date.now() - saved.savedAt < MAX_AGE) {
+      return {
+        step: saved.step,
+        answers: { ...emptyAnswers(), ...saved.answers },
+        answersSavedAt: saved.answersSavedAt || new Date(saved.savedAt).toISOString(),
+        utm: saved.utm || {},
+        reachedPaywall: !!saved.reachedPaywall,
+        account: saved.account || null,
+      };
     }
   } catch (_) {
     // Navegador sin almacenamiento (modo privado): se empieza de cero.
   }
-  return { step: 'cover', answers: emptyAnswers(), utm: {}, reachedPaywall: false, account: null };
+  return { step: 'cover', answers: emptyAnswers(), answersSavedAt: null, utm: {}, reachedPaywall: false, account: null };
 }
 
+let lastAnswersJson = null;
+
 function save() {
+  // La hora de las respuestas cambia solo cuando cambia una respuesta: entre
+  // la app y la web gana la copia respondida más tarde.
+  const json = JSON.stringify(state.answers);
+  if (json !== lastAnswersJson || !state.answersSavedAt) {
+    state.answersSavedAt = new Date().toISOString();
+    lastAnswersJson = json;
+  }
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, savedAt: Date.now(), step: state.step, answers: state.answers, utm: state.utm, reachedPaywall: state.reachedPaywall, account: state.account }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      version: 3,
+      savedAt: Date.now(),
+      answersSavedAt: state.answersSavedAt,
+      step: state.step,
+      answers: state.answers,
+      utm: state.utm,
+      reachedPaywall: state.reachedPaywall,
+      account: state.account,
+    }));
   } catch (_) {
     // Si no se puede guardar, el embudo sigue funcionando igual.
   }
@@ -101,12 +143,9 @@ function save() {
 // Copia en Firebase. Solo desde la primera respuesta: quien abre la portada
 // y se va no deja nada.
 function send(extra = {}, now = false) {
-  const a = state.answers;
   sendAnswers({
-    answers: a,
-    weeklyKm: parseKm(a.weeklyKm),
-    longestKm: parseKm(a.longestKm),
-    refSeconds: E.parseTime(a.refTime),
+    answers: state.answers,
+    savedAt: state.answersSavedAt || new Date().toISOString(),
     step: state.step,
     reachedPaywall: state.reachedPaywall,
     platform: platform(),
@@ -130,14 +169,11 @@ function track(event, detail = {}) {
 }
 
 // =====================================================================
-// 3. TEXTOS E ÍCONOS
+// 3. TEXTOS, ÍCONOS Y REGLAS DE LA APP
 // =====================================================================
 
 const ICONS = {
-  five: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-  ten: '<path d="M4 17l6-6 4 4 6-7m0 0h-5m5 0v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-  restart: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   seed: '<path d="M12 20v-8m0 0c0-4 3-7 7-7 0 4-3 7-7 7Zm0 0C12 8 9 5 5 5c0 4 3 7 7 7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   shoe: '<path d="M3 16h15a3 3 0 0 0 3-3c-3 0-6-1-8-4l-2 1-2-2-3 1-3 7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   medal: '<circle cx="12" cy="15" r="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m9 10.5-3-7.5h4l2 5m3 2.5 3-7.5h-4l-1.2 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
@@ -151,33 +187,93 @@ const ICONS = {
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4Zm0 2H5a3 3 0 0 0 3 4m8-4h3a3 3 0 0 1-3 4M12 13v4m-4 3h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
   zone: '<path d="M12 3a9 9 0 1 0 9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M17 3l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" fill="currentColor"/>',
   battery: '<rect x="3" y="7" width="16" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 11v2M7 11v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  dumbbell: '<path d="M3 10v4m3-6v8m12-8v8m3-6v4M6 12h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  help: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.1" fill="currentColor"/>',
+  none: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 18 18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  up: '<path d="M4 17l6-6 4 4 6-7m0 0h-5m5 0v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   google: '<path fill="currentColor" d="M21.35 11.1H12v2.98h5.38c-.24 1.42-1.68 4.16-5.38 4.16-3.24 0-5.88-2.68-5.88-5.99S8.76 6.26 12 6.26c1.84 0 3.08.79 3.78 1.46l2.58-2.48C16.7 3.69 14.56 2.75 12 2.75 6.89 2.75 2.75 6.89 2.75 12S6.89 21.25 12 21.25c5.34 0 8.87-3.75 8.87-9.04 0-.61-.07-1.07-.15-1.53Z"/>',
-  minus: '<path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-  plus: '<path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   apple: '<path fill="currentColor" d="M16.6 2c.12 1.2-.4 2.4-1.13 3.25-.8.9-2.1 1.6-3.3 1.5-.16-1.17.45-2.4 1.18-3.18C14.17 2.66 15.52 2.05 16.6 2ZM20.5 17.3c-.48 1.06-.7 1.53-1.32 2.47-.87 1.31-2.1 2.95-3.6 2.98-1.34.02-1.7-.87-3.53-.86-1.83.01-2.22.88-3.56.86-1.5-.03-2.68-1.51-3.55-2.83C2.5 16.23 2 11.46 3.51 9.12c1.08-1.67 2.78-2.65 4.37-2.65 1.62 0 2.64.9 3.98.9 1.3 0 2.1-.91 3.96-.91 1.41 0 2.9.76 3.96 2.07-3.48 1.9-2.92 6.88.72 8.77Z"/>',
   android: '<path fill="currentColor" d="M6.5 8.5h11A4 4 0 0 0 16 5.38l1.23-2.13-.87-.5-1.25 2.16a7 7 0 0 0-6.22 0L7.64 2.75l-.87.5L8 5.38A4 4 0 0 0 6.5 8.5Zm2.75-2a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5Zm5.5 0a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5ZM6.5 10v8a1 1 0 0 0 1 1H8v2a1 1 0 0 0 2 0v-2h4v2a1 1 0 0 0 2 0v-2h.5a1 1 0 0 0 1-1v-8h-11ZM4 10a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0-1-1Zm16 0a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0-1-1Z"/>',
 };
 
-// Pregunta 1, tal cual la app.
+// Distancias con plan real en la app (onboardingGoals).
 const GOALS = [
-  { value: 'fiveK', label: 'Mejorar mi 5K', icon: 'five', meters: 5000, short: '5K', plan: 'Tu plan para mejorar tu 5K.' },
-  { value: 'tenK', label: 'Preparar 10K', icon: 'ten', meters: 10000, short: '10K', plan: 'Tu plan para preparar tu 10K.' },
-  { value: 'wellbeing', label: 'Correr con constancia', icon: 'calendar', short: 'constancia', plan: 'Tu plan para correr con constancia.' },
-  { value: 'return', label: 'Volver a correr', icon: 'restart', short: 'volver a correr', plan: 'Tu plan para volver a correr.' },
+  { value: 'fiveK', short: '5K', title: '5K', sub: '5 kilómetros', meters: 5000, race: false, weeks: [8, 12, 16], recommended: 12 },
+  { value: 'tenK', short: '10K', title: '10K', sub: '10 kilómetros', meters: 10000, race: false, weeks: [8, 12, 16], recommended: 12 },
+  { value: 'halfMarathon', short: '21K', title: 'Media maratón', sub: '21 kilómetros', meters: 21097.5, race: true, weeks: [12, 16, 20], recommended: 16, minWeeks: 12, maxWeeks: 20 },
+  { value: 'marathon', short: '42K', title: 'Maratón', sub: '42 kilómetros', meters: 42195, race: true, weeks: [16, 20, 24], recommended: 20, minWeeks: 16, maxWeeks: 24 },
 ];
 
-// Pregunta 2, tal cual la app.
 const LEVELS = [
   { value: 'starting', label: 'Estoy empezando', icon: 'seed' },
   { value: 'regular', label: 'Corro con regularidad', icon: 'shoe' },
   { value: 'experienced', label: 'Tengo experiencia', icon: 'medal' },
 ];
 
+const STRENGTH_LEVELS = [
+  { value: 'beginner', label: 'Principiante' },
+  { value: 'intermediate', label: 'Intermedio' },
+  { value: 'advanced', label: 'Avanzado' },
+];
+
+// Material, en el orden de la app (OnboardingGear).
+const GEAR = [
+  ['bodyweight', 'Solo mi peso corporal'],
+  ['band', 'Banda elástica'],
+  ['barbell', 'Barra con discos'],
+  ['bench', 'Banco'],
+  ['dumbbells', 'Mancuernas'],
+  ['kettlebell', 'Pesa rusa'],
+  ['pullUpBar', 'Barra de dominadas'],
+  ['jumpRope', 'Cuerda para saltar'],
+  ['medicineBall', 'Balón medicinal'],
+  ['stabilityBall', 'Pelota de estabilidad'],
+  ['abWheel', 'Rueda abdominal'],
+  ['cableStation', 'Máquina de poleas'],
+  ['fullGym', 'Gimnasio completo'],
+];
+// Lo que marca «Gimnasio completo»: todo menos el peso corporal.
+const FULL_GYM = ['band', 'barbell', 'bench', 'dumbbells', 'kettlebell', 'pullUpBar', 'jumpRope', 'medicineBall', 'stabilityBall', 'abWheel', 'cableStation'];
+
 const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const DAY_LOWER = DAY_NAMES.map((d) => d.toLowerCase());
+const DAY_CHIPS = ['L', 'M', 'Mi', 'J', 'V', 'S', 'D'];
 const DAY_SHORT = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 const goalOf = (ans = state.answers) => GOALS.find((g) => g.value === ans.goal);
-const levelOf = (ans = state.answers) => E.trainingLevel({ experience: ans.level, minutes: ans.minutes ?? 0 });
+const isRaceGoal = (ans = state.answers) => goalOf(ans)?.race === true;
+
+// Minutos que corre hoy por semana (salidas × minutos por salida).
+const currentMinutes = (a = state.answers) => (!a.currentDays ? 0 : a.currentDays * (a.minutesPerRun || 0));
+const levelOf = (a = state.answers) => E.trainingLevel({ experience: a.experience, minutes: currentMinutes(a) });
+
+// La marca que se usa: la elegida o la sugerida por nivel (como la app).
+function referenceSeconds(a = state.answers) {
+  if (!a.referenceUnknown && a.referenceSeconds != null) return a.referenceSeconds;
+  return Math.round(E.SUGGESTED_FIVE_K[levelOf(a)] * a.referenceMeters / 5000);
+}
+
+// Tiempo estimado para la meta, desde la marca (Riegel), redondeado al minuto.
+function estimatedGoalSeconds(a = state.answers) {
+  const meters = goalOf(a)?.meters || 5000;
+  const t = referenceSeconds(a) * (meters / a.referenceMeters) ** 1.06;
+  return Math.round(t / 60) * 60;
+}
+
+const needsRace = (a = state.answers) => isRaceGoal(a) || a.withRace === true;
+
+// Semanas del plan: con carrera, del inicio a la semana de la carrera
+// incluida; sin carrera, las elegidas.
+function planWeeks(a = state.answers) {
+  if (needsRace(a)) {
+    if (!validDate(a.startDate) || !validDate(a.raceDay)) return null;
+    const days = daysBetween(a.startDate, a.raceDay);
+    return days < 0 ? null : Math.floor(days / 7) + 1;
+  }
+  return a.weeks;
+}
 
 // =====================================================================
 // 4. AYUDANTES
@@ -212,124 +308,131 @@ const header = (eyebrow, title, lead) => [
   lead && h('p', { class: 'lead' }, lead),
 ];
 
-function row({ label, sub, icon, checked, onClick, multi = false }) {
+// Una opción. `lead` es un texto corto a la izquierda (5K, 12…).
+function row({ label, sub, icon, lead, badge, checked, onClick, multi = false }) {
   return h('li', {},
     h('button', { type: 'button', class: 'row', role: multi ? 'checkbox' : 'radio', 'aria-checked': String(!!checked), onclick: onClick },
       icon && h('span', { class: 'icon' }, svg(icon)),
+      lead && h('span', { class: 'icon lead-text' }, lead),
       h('span', { class: 'row-text' },
-        h('span', { class: 'row-label' }, h('b', {}, label), sub && h('small', {}, sub)),
+        h('span', { class: 'row-label' }, h('b', {}, label, badge && h('span', { class: 'badge' }, badge)), sub && h('small', {}, sub)),
         h('span', { class: 'mark', 'aria-hidden': 'true' }))));
 }
 
-// Elegir una opción la marca y pasa sola a la siguiente pantalla.
-function singleChoice(items, key) {
-  return h('ul', { class: 'list', role: 'radiogroup', 'aria-labelledby': 'titulo' },
-    items.map((item) => row({
-      ...item,
-      checked: state.answers[key] === item.value,
-      onClick: () => choose(key, item.value),
-    })));
-}
+const list = (...rows) => h('ul', { class: 'list', role: 'radiogroup', 'aria-labelledby': 'titulo' }, rows);
 
-function numberButtons(values, key, label) {
-  return h('div', { class: 'segments', role: 'radiogroup', 'aria-labelledby': 'titulo' },
-    values.map((n) => h('button', {
+// Botones de números o días en una fila.
+function chips(values, { label, selected, onPick, enabled = () => true, tall = false, aria }) {
+  return h('div', { class: `segments${tall ? '' : ' segments-small'}`, style: `grid-template-columns: repeat(${values.length}, 1fr)`, role: 'group', 'aria-label': aria || null },
+    values.map((v) => h('button', {
       type: 'button',
       class: 'segment',
-      role: 'radio',
-      'aria-checked': String(state.answers[key] === n),
-      'aria-label': label(n),
-      onclick: () => choose(key, n),
-    }, String(n))));
+      role: 'checkbox',
+      'aria-checked': String(!!selected(v)),
+      disabled: !enabled(v),
+      onclick: () => onPick(v),
+    }, label(v))));
 }
 
-function choose(key, value) {
-  state.answers[key] = value;
+const hint = (text) => h('p', { class: 'hint' }, text);
+const fieldLabel = (text) => h('p', { class: 'field-label' }, text);
+
+// Cambia una respuesta y vuelve a dibujar.
+function set(change) {
+  change(state.answers);
   save();
   render();
-  autoAdvance();
 }
 
-let advanceTimer = 0;
-let levelTapped = null; // nivel tocado en «Tu nivel», solo para mostrar la explicación
-function autoAdvance() {
+// Elige y pasa sola a la siguiente pantalla (preguntas de una sola opción).
+function choose(change) {
+  set(change);
   window.clearTimeout(advanceTimer);
   advanceTimer = window.setTimeout(next, reduceMotion() ? 0 : 280);
 }
 
-const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function parseKm(text) {
-  const n = Number(String(text || '').trim().replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 && n <= 1000 && String(text).trim() !== '' ? Math.round(n * 10) / 10 : null;
+function toggleDay(days, d) {
+  const chosen = new Set(days);
+  if (chosen.has(d)) chosen.delete(d);
+  else chosen.add(d);
+  return [...chosen].sort((x, y) => x - y);
 }
+
+let advanceTimer = 0;
+let levelTapped = null; // nivel tocado en «Tu nivel», solo para mostrar la explicación
+
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+const dateOf = (text) => new Date(`${text}T12:00:00`);
+
 function today() {
   const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
 }
 
-function nextMonday() {
-  const d = today();
-  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+function plusDays(text, n) {
+  const d = dateOf(text);
+  d.setDate(d.getDate() + n);
   return isoDate(d);
 }
 
+const weekday = (text) => ((dateOf(text).getDay() + 6) % 7) + 1; // 1 = lunes
+
+const daysBetween = (from, to) => Math.round((dateOf(to) - dateOf(from)) / 86400000);
+
 function validDate(text) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text || '')) return false;
-  const d = new Date(`${text}T12:00:00`);
+  const d = dateOf(text);
   return !Number.isNaN(d.getTime()) && isoDate(d) === text;
 }
 
-function dateText(text, withYear = true) {
+// «sábado 9 de mayo», como la app.
+function longDate(text) {
   if (!validDate(text)) return '';
-  return new Date(`${text}T12:00:00`).toLocaleDateString('es-CL', { weekday: withYear ? undefined : 'long', day: 'numeric', month: 'long', year: withYear ? 'numeric' : undefined });
+  const d = dateOf(text);
+  return `${DAY_LOWER[weekday(text) - 1]} ${d.getDate()} de ${MONTHS[d.getMonth()]}`;
+}
+const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+function shortDate(text) {
+  const d = dateOf(text);
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
-function weeksBetween(from, to) {
-  if (!validDate(from) || !validDate(to)) return null;
-  const days = (new Date(`${to}T12:00:00`) - new Date(`${from}T12:00:00`)) / 86400000;
-  return days > 0 ? Math.ceil(days / 7) : null;
+const todayIso = () => isoDate(today());
+const startOrToday = () => (validDate(state.answers.startDate) ? state.answers.startDate : todayIso());
+
+// El domingo de la semana w del plan (semana 1 = la del inicio).
+function sundayOfWeek(w) {
+  const first = plusDays(startOrToday(), (w - 1) * 7);
+  return plusDays(first, (7 - weekday(first)) % 7);
 }
 
-function minutesLabel(min) {
-  const hours = Math.floor(min / 60);
-  const rest = min % 60;
-  if (!hours) return `${rest} min`;
-  return rest ? `${hours} h ${rest} min` : `${hours} h`;
-}
+const weeksUntil = (race) => Math.floor(daysBetween(startOrToday(), race) / 7) + 1;
 
-// La marca sugerida por la app para su nivel, a la distancia elegida.
-function suggestReference() {
-  const a = state.answers;
-  a.refTime = E.formatDuration(E.suggestedSeconds(levelOf(), a.refMeters));
-  a.refSuggested = true;
-}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const weekdayPlural = (d) => (d >= 6 ? `${DAY_LOWER[d - 1]}s` : DAY_LOWER[d - 1]);
 
-// Un tiempo es posible si el ritmo queda entre 2:30 y 20:00 por kilómetro
-// (más rápido que eso no existe; más lento es caminar muy despacio).
-function timeProblem(ans = state.answers) {
-  const seconds = E.parseTime(ans.refTime);
-  if (!seconds) return 'Elige un tiempo.';
-  const pace = seconds / (ans.refMeters / 1000);
-  if (pace < 150) return `Revisa el tiempo: ${E.formatDuration(seconds)} es demasiado rápido para ${E.DISTANCE_LABELS[ans.refMeters]}.`;
-  if (pace > 1200) return `Revisa el tiempo: ${E.formatDuration(seconds)} es demasiado lento para ${E.DISTANCE_LABELS[ans.refMeters]}.`;
-  return '';
+// Ritmo posible: entre 2:30 y 15:00 por kilómetro (los límites de la app).
+function paceOk(seconds, meters) {
+  if (!(seconds > 0)) return false;
+  const pace = seconds / (meters / 1000);
+  return pace >= 150 && pace <= 900;
 }
 
 // Ritmos con las mismas fórmulas de la app (engine.js).
-function paces(ans = state.answers) {
-  const seconds = E.parseTime(ans.refTime);
-  if (!seconds || timeProblem(ans)) return null;
+function paces(a = state.answers) {
+  const seconds = referenceSeconds(a);
+  if (!paceOk(seconds, a.referenceMeters)) return null;
   try {
-    const est = E.estimate(ans.refMeters, seconds);
+    const est = E.estimate(a.referenceMeters, seconds);
     const [fast, slow] = E.easyPace(est.vdot);
-    const goal = goalOf(ans);
-    const target = goal && goal.meters && goal.meters !== ans.refMeters ? E.equivalentRaceSeconds(est.vdot, goal.meters) : null;
+    const goal = goalOf(a);
+    const target = goal && goal.meters !== a.referenceMeters ? E.equivalentRaceSeconds(est.vdot, goal.meters) : null;
     return { threshold: E.formatPace(est.threshold), easy: `${E.formatPace(fast)}–${E.formatPace(slow)}`, target, goal };
   } catch (_) {
     return null;
@@ -343,46 +446,37 @@ function platform() {
   return 'desktop';
 }
 
-// Campo de kilómetros con «No lo sé» (preguntas 5 y 6).
-function kmQuestion(key, eyebrow, title, lead) {
-  const a = state.answers;
-  const unknownKey = `${key}Unknown`;
-  const invalid = String(a[key]).trim() !== '' && parseKm(a[key]) === null;
-  return {
-    body: [
-      header(eyebrow, title, lead),
-      h('label', { class: 'field', for: key },
-        h('span', {}, 'Kilómetros'),
-        h('span', { class: 'input-unit' },
-          h('input', {
-            class: `input${invalid ? ' is-invalid' : ''}`,
-            id: key,
-            type: 'text',
-            inputmode: 'decimal',
-            autocomplete: 'off',
-            placeholder: '0',
-            value: a[key],
-            oninput: (e) => {
-              a[key] = e.target.value;
-              a[unknownKey] = false;
-              save();
-              e.target.classList.toggle('is-invalid', String(a[key]).trim() !== '' && parseKm(a[key]) === null);
-              document.querySelector('.actions .cta').disabled = parseKm(a[key]) === null;
-            },
-          }),
-          h('span', { 'aria-hidden': 'true' }, 'km'))),
-      h('button', { type: 'button', class: 'text-button', onclick: () => { a[key] = ''; a[unknownKey] = true; save(); next(); } }, 'No lo sé'),
-    ],
-    cta: { label: 'Continuar', onClick: next, disabled: parseKm(a[key]) === null },
-  };
+// Elegir la distancia ajusta lo que depende de ella, como en la app.
+function pickGoal(a, g) {
+  a.goal = g.value;
+  if (!g.weeks.includes(a.weeks)) a.weeks = null;
+  if (g.race) {
+    a.withRace = true;
+  } else {
+    a.goalSeconds = null;
+    a.goalTimeAnswered = false;
+    if (a.withRace === true && !a.raceDay) a.withRace = null;
+  }
+  if (a.referenceSeconds == null) a.referenceMeters = g.race ? 10000 : 5000;
+}
+
+// Cambiar de distancia desde «Ajustemos un detalle» (conserva la carrera).
+function switchGoal(a, value) {
+  const g = GOALS.find((x) => x.value === value);
+  a.goal = value;
+  if (!g.race) {
+    a.withRace = !!a.raceDay;
+    if (!g.weeks.includes(a.weeks)) a.weeks = g.recommended;
+    a.goalSeconds = null;
+  }
 }
 
 // =====================================================================
-// 5. LAS PANTALLAS, EN ORDEN
+// 5. LAS PANTALLAS, EN ORDEN (las preguntas, igual que la app)
 // =====================================================================
 // kind: 'cover' portada · 'question' pregunta (cuenta en la barra) ·
-// 'value' pantalla de confianza · 'loading' · 'summary' · 'paywall'.
-// when: solo aparece si se cumple la condición.
+// 'value' pantalla de confianza · 'account' cuenta · 'loading' ·
+// 'summary' · 'paywall'. when: solo aparece si se cumple la condición.
 
 const SCREENS = [
   {
@@ -394,26 +488,24 @@ const SCREENS = [
         h('div', { class: 'cover-copy' },
           h('p', { class: 'eyebrow' }, 'KipZone Pro'),
           h('h1', { id: 'titulo' }, 'Comienza tu ', h('span', {}, 'viaje.')),
-          h('p', { class: 'lead' }, 'Tu plan con el método noruego, a tu medida. Responde y te mostramos tu semana de entrenamiento.'),
+          h('p', { class: 'lead' }, 'Tu plan con el método noruego, a tu medida. Responde y te mostramos tu plan.'),
           hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); forget(); render(); } }, 'Empezar de cero')),
       ],
       cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Empezar', onClick: () => (hasProgress() ? go(resumeStep()) : next()) },
-      note: ['Toma 2 minutos · Gratis', h('br'), 'Guardamos tus respuestas sin tu nombre ni tu contacto.'],
+      note: 'Toma 3 minutos · Gratis',
     }),
   },
 
-  // ---- Pregunta 1 ----
+  // ---- Distancia ----
   {
     id: 'goal',
     kind: 'question',
-    render: () => ({ body: [header('Tu objetivo', '¿Cuál es tu objetivo?'), singleChoice(GOALS, 'goal')] }),
-  },
-
-  // ---- Pregunta 2 ----
-  {
-    id: 'level',
-    kind: 'question',
-    render: () => ({ body: [header('Tu nivel', '¿Cuál es tu nivel actual?'), singleChoice(LEVELS, 'level')] }),
+    render: () => ({
+      body: [
+        header('Tu meta', '¿Qué distancia quieres preparar?'),
+        list(GOALS.map((g) => row({ lead: g.short, label: g.title, sub: g.sub, checked: state.answers.goal === g.value, onClick: () => choose((a) => pickGoal(a, g)) }))),
+      ],
+    }),
   },
 
   // ---- Confianza 1: el método ----
@@ -430,7 +522,7 @@ const SCREENS = [
         h('ul', { class: 'features' },
           feature('waves', 'Mucho trote suave', 'La mayor parte de tu semana es cómoda, a un ritmo en el que puedes conversar.'),
           feature('target', 'Umbral a la intensidad justa', 'Intervalos controlados que terminas con reserva, no reventado.'),
-          feature('bars', 'Una semana estable', 'El mismo volumen semana a semana. Mejoras por constancia.')),
+          feature('bars', 'Una semana estable', 'Mejoras por constancia, sin saltos bruscos.')),
         h('details', { class: 'sources' },
           h('summary', {}, 'Ver fuentes'),
           h('ul', {},
@@ -441,47 +533,43 @@ const SCREENS = [
     }),
   },
 
-  // ---- Pregunta 3 ----
+  // ---- Nivel ----
   {
-    id: 'currentDays',
+    id: 'level',
     kind: 'question',
     render: () => ({
       body: [
-        header('Tu semana actual', '¿Cuántos días corres por semana ahora?'),
-        numberButtons([0, 1, 2, 3, 4, 5, 6, 7], 'currentDays', (n) => (n === 1 ? '1 día' : `${n} días`)),
+        header('Tu nivel', '¿Cómo describes tu nivel?'),
+        list(LEVELS.map((l) => row({ ...l, checked: state.answers.experience === l.value, onClick: () => choose((a) => { a.experience = l.value; }) }))),
       ],
     }),
   },
 
-  // ---- Pregunta 4 ----
+  // ---- Lo que corre hoy ----
   {
-    id: 'minutes',
+    id: 'current',
     kind: 'question',
     render: () => {
       const a = state.answers;
-      const value = a.minutes ?? 150;
-      const output = h('output', { class: 'big-number', for: 'minutos' }, minutesLabel(value));
+      const runs = a.currentDays > 0;
       return {
         body: [
-          header('Tu semana actual', '¿Cuántos minutos corres por semana ahora?', 'Sumando todas tus salidas.'),
-          h('div', { class: 'slider' },
-            output,
-            h('input', {
-              type: 'range',
-              id: 'minutos',
-              min: 0,
-              max: 600,
-              step: 15,
-              value,
-              'aria-labelledby': 'titulo',
-              oninput: (e) => { a.minutes = Number(e.target.value); output.textContent = minutesLabel(a.minutes); save(); },
-            }),
-            h('div', { class: 'slider-scale', 'aria-hidden': 'true' }, h('span', {}, '0'), h('span', {}, '10 h'))),
+          header('Tu semana actual', '¿Cuánto corres hoy en una semana normal?'),
+          fieldLabel('Salidas por semana'),
+          chips([1, 2, 3, 4, 5, 6, 7], { label: String, selected: (v) => v === a.currentDays, onPick: (v) => set((x) => { x.currentDays = v; }), aria: 'Salidas por semana' }),
+          h('div', { class: `dim${runs ? '' : ' is-off'}` },
+            fieldLabel('Minutos por salida'),
+            chips([20, 30, 45, 60, 90], { label: String, selected: (v) => runs && v === a.minutesPerRun, onPick: (v) => set((x) => { x.minutesPerRun = v; }), enabled: () => runs, aria: 'Minutos por salida' })),
+          runs && a.minutesPerRun && hint(`${a.currentDays} × ${a.minutesPerRun} min = ${currentMinutes()} min por semana.`),
+          h('div', { class: 'spaced' }, list(row({ icon: 'seed', label: 'Todavía no corro', checked: a.currentDays === 0, onClick: () => set((x) => { x.currentDays = 0; x.minutesPerRun = null; }) }))),
         ],
-        cta: { label: 'Continuar', onClick: () => { if (a.minutes == null) a.minutes = value; next(); } },
+        cta: { label: 'Continuar', onClick: next, disabled: !done.current() },
       };
     },
   },
+
+  // ---- Cuenta (como Runna: después de las primeras preguntas) ----
+  { id: 'account', kind: 'account', when: () => !state.account, render: () => renderAccount('early') },
 
   // ---- Confianza 2: tu nivel ----
   {
@@ -490,16 +578,15 @@ const SCREENS = [
     render: () => {
       const a = state.answers;
       const level = levelOf();
-      const minutes = a.minutes ?? 0;
+      const minutes = currentMinutes();
       const text = {
         start: 'Empiezas alternando correr y caminar 3 días por semana, con un día libre entre medio. En 9 semanas llegas a correr 30 minutos seguidos.',
-        base: `Una sesión de umbral por semana y el resto rodajes fáciles. Usamos tus ${minutes} minutos tal cual: el plan no sube por calendario.`,
+        base: `Una sesión de umbral por semana y el resto rodajes fáciles. Partimos de tus ${minutes} minutos por semana.`,
         method: 'La semana del método: dos sesiones de umbral, un rodaje fácil y una salida larga, con días suaves entre medio.',
         volume: 'La semana del método más rodajes fáciles extra hasta completar tus minutos, sin juntar dos sesiones de umbral.',
       }[level];
       // El nivel no se elige: sale de los minutos por semana (y de «Estoy
-      // empezando»), con las mismas reglas de la app. Tocar otro nivel
-      // explica qué hace falta y lleva a cambiar esa respuesta.
+      // empezando»), con las mismas reglas de la app.
       const steps = [
         ['start', 'Inicio', 'Empiezas de cero', 'Inicio es para quien está empezando o todavía no corre.'],
         ['base', 'Base', 'Hasta 4 h por semana', 'Base necesita de 1 a 239 minutos por semana.'],
@@ -507,22 +594,22 @@ const SCREENS = [
         ['volume', 'Más volumen', 'Más de 6 h por semana', 'Más volumen necesita más de 360 minutos por semana.'],
       ];
       const tapped = steps.find((st) => st[0] === levelTapped);
-      let hint = null;
+      let levelHint = null;
       if (tapped && tapped[0] !== level) {
-        const starting = a.level === 'starting';
-        hint = h('div', { class: 'level-hint', role: 'status' },
+        const starting = a.experience === 'starting';
+        levelHint = h('div', { class: 'level-hint', role: 'status' },
           h('p', {}, starting && tapped[0] !== 'start'
-            ? `Respondiste «Estoy empezando», por eso tu nivel es Inicio. Para ${tapped[1]} cambia tu nivel actual.`
+            ? `Respondiste «Estoy empezando», por eso tu nivel es Inicio. Para ${tapped[1]} cambia tu nivel.`
             : `${tapped[3]} Tú corres ${minutes} minutos.`),
-          h('button', { type: 'button', class: 'text-button', onclick: () => { levelTapped = null; go(starting && tapped[0] !== 'start' ? 'level' : 'minutes'); } },
-            starting && tapped[0] !== 'start' ? 'Cambiar mi nivel actual' : 'Cambiar mis minutos'));
+          h('button', { type: 'button', class: 'text-button', onclick: () => { levelTapped = null; go(starting && tapped[0] !== 'start' ? 'level' : 'current'); } },
+            starting && tapped[0] !== 'start' ? 'Cambiar mi nivel' : 'Cambiar lo que corro'));
       }
       return {
         className: 'value',
         body: [
           header('Tu punto de partida', ['Tu nivel: ', h('span', { class: 'accent' }, E.LEVEL_NAMES[level]), '.']),
           h('p', { class: 'lead' }, text),
-          h('p', { class: 'note level-note' }, a.level === 'starting' ? 'Se calcula con tu respuesta «Estoy empezando».' : `Se calcula con tus ${minutes} minutos por semana. Toca un nivel para ver qué necesita.`),
+          h('p', { class: 'note level-note' }, a.experience === 'starting' ? 'Se calcula con tu respuesta «Estoy empezando».' : `Se calcula con tus ${minutes} minutos por semana. Toca un nivel para ver qué necesita.`),
           h('ul', { class: 'levels', 'aria-label': 'Niveles del plan' },
             steps.map(([id, name, sub]) => h('li', {},
               h('button', {
@@ -535,7 +622,7 @@ const SCREENS = [
                   document.querySelector('.level-hint')?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
                 },
               }, h('b', {}, name), h('small', {}, id === level ? `${sub} · Tu nivel` : sub))))),
-          hint,
+          levelHint,
           h('p', { class: 'note' }, 'Ningún nivel queda fuera: cada uno tiene su plan.'),
         ],
         cta: { label: 'Continuar', onClick: next },
@@ -543,65 +630,97 @@ const SCREENS = [
     },
   },
 
-  // ---- Pregunta 5 ----
-  { id: 'weeklyKm', kind: 'question', render: () => kmQuestion('weeklyKm', 'Tu volumen', '¿Cuál es tu volumen semanal actual?', 'Los kilómetros que corres en una semana normal. Es opcional.') },
-
-  // ---- Pregunta 6 ----
-  { id: 'longestKm', kind: 'question', render: () => kmQuestion('longestKm', 'Tu volumen', '¿Cuál es tu tirada más larga actual?', 'Tu salida más larga de las últimas semanas. Es opcional.') },
-
-  // ---- Pregunta 7 ----
+  // ---- Marca de referencia ----
   {
-    id: 'sessions',
-    kind: 'question',
-    render: () => ({
-      body: [
-        header('Tu plan', '¿Cuántas salidas quieres por semana?'),
-        numberButtons([1, 2, 3, 4, 5, 6, 7], 'sessions', (n) => (n === 1 ? '1 salida' : `${n} salidas`)),
-      ],
-    }),
-  },
-
-  // ---- Pregunta 8 ----
-  {
-    id: 'availableDays',
+    id: 'reference',
     kind: 'question',
     render: () => {
       const a = state.answers;
-      const need = a.sessions || 1;
-      const toggle = (d) => {
-        const set = new Set(a.availableDays);
-        if (set.has(d)) set.delete(d);
-        else set.add(d);
-        a.availableDays = [...set].sort((x, y) => x - y);
-        if (a.longRunDay && !set.has(a.longRunDay)) a.longRunDay = null;
-        save();
-        render();
-      };
-      const missing = need - a.availableDays.length;
+      const seconds = referenceSeconds();
+      const valid = a.referenceUnknown || paceOk(seconds, a.referenceMeters);
+      const result = paces();
       return {
         body: [
-          header('Tu plan', '¿Qué días tienes disponibles?', `Puedes elegir más días que salidas. Elige al menos ${need}.`),
-          h('ul', { class: 'list', role: 'group', 'aria-labelledby': 'titulo' },
-            DAY_NAMES.map((name, i) => row({ label: name, multi: true, checked: a.availableDays.includes(i + 1), onClick: () => toggle(i + 1) }))),
-          h('p', { class: 'note' }, missing > 0 && a.availableDays.length ? `Te ${missing === 1 ? 'falta 1 día' : `faltan ${missing} días`} para tus ${need} salidas.` : ''),
+          header('Tu ritmo', '¿En cuánto tiempo correrías hoy esta distancia?', 'Elige la que conozcas. Puede ser distinta de tu meta.'),
+          chips(GOALS.map((g) => g.meters), {
+            label: (m) => GOALS.find((g) => g.meters === m).short,
+            selected: (m) => !a.referenceUnknown && m === a.referenceMeters,
+            onPick: (m) => set((x) => {
+              x.referenceUnknown = false;
+              if (m !== x.referenceMeters) { x.referenceMeters = m; x.referenceSeconds = null; }
+              if (x.referenceSeconds == null) x.referenceSeconds = referenceSeconds(x);
+            }),
+            aria: 'Distancia',
+          }),
+          h('div', { class: `field dim${a.referenceUnknown ? ' is-off' : ''}` },
+            timeWheels(seconds, (v) => { a.referenceSeconds = v; save(); updateReference(); })),
+          h('p', { class: 'note time-problem', role: 'alert', 'data-time-problem': '' }, valid ? '' : 'Revisa el tiempo: parece muy rápido o muy lento.'),
+          a.referenceUnknown && hint(`Usaremos un tiempo estimado para tu nivel: ${E.formatDuration(seconds)} en ${GOALS.find((g) => g.meters === a.referenceMeters)?.short || '5K'}.`),
+          h('div', { class: 'metrics', 'data-metrics': '' }, !a.referenceUnknown && result && metricsFor(result)),
+          h('div', { class: 'spaced' }, h('ul', { class: 'list', role: 'group' },
+            row({ icon: 'help', label: 'Todavía no sé mi tiempo', sub: 'Usamos uno de referencia para tu nivel.', multi: true, checked: a.referenceUnknown, onClick: () => set((x) => { x.referenceUnknown = !x.referenceUnknown; }) }))),
         ],
-        cta: { label: 'Continuar', onClick: next, disabled: missing > 0 },
+        cta: { label: 'Continuar', onClick: next, disabled: !valid },
       };
     },
   },
 
-  // ---- Pregunta 9 ----
+  // ---- Días de carrera ----
   {
-    id: 'longRunDay',
+    id: 'frequency',
     kind: 'question',
     render: () => ({
       body: [
-        header('Tu plan', '¿Qué día prefieres para la salida larga?', 'Entre los días que tienes disponibles.'),
-        h('ul', { class: 'list', role: 'radiogroup', 'aria-labelledby': 'titulo' },
-          (state.answers.availableDays.length ? state.answers.availableDays : [1, 2, 3, 4, 5, 6, 7]).map((d) =>
-            row({ label: DAY_NAMES[d - 1], checked: state.answers.longRunDay === d, onClick: () => choose('longRunDay', d) }))),
+        header('Tu plan', '¿Cuántos días a la semana te gustaría correr?'),
+        chips([3, 4, 5, 6], { label: String, tall: true, selected: (v) => v === state.answers.weeklySessions, onPick: (v) => choose((x) => { x.weeklySessions = v; }), aria: 'Días por semana' }),
+        hint('Con 3 o 4 días ya se progresa.'),
       ],
     }),
+  },
+
+  // ---- Días disponibles ----
+  {
+    id: 'available',
+    kind: 'question',
+    render: () => {
+      const a = state.answers;
+      const need = a.weeklySessions || 3;
+      const n = a.availableDays.length;
+      return {
+        body: [
+          header('Tu plan', '¿Qué días tienes disponibles?'),
+          chips([1, 2, 3, 4, 5, 6, 7], {
+            label: (d) => DAY_CHIPS[d - 1],
+            selected: (d) => a.availableDays.includes(d),
+            onPick: (d) => set((x) => {
+              x.availableDays = toggleDay(x.availableDays, d);
+              if (x.longRunDay && !x.availableDays.includes(x.longRunDay)) { x.longRunDay = null; x.longRunAnswered = false; }
+            }),
+            aria: 'Días disponibles',
+          }),
+          hint(n >= need ? 'Listo. Con más días el plan tiene margen para acomodar tu semana.' : `Elige al menos ${plural(need, 'día', 'días')}.`),
+        ],
+        cta: { label: 'Continuar', onClick: next, disabled: n < need },
+      };
+    },
+  },
+
+  // ---- Día del fondo ----
+  {
+    id: 'longRun',
+    kind: 'question',
+    render: () => {
+      const a = state.answers;
+      if (a.longRunDay && !a.availableDays.includes(a.longRunDay)) a.longRunDay = null;
+      return {
+        body: [
+          header('Tu plan', '¿Qué día prefieres para tu fondo?', 'El fondo es tu salida más larga de la semana.'),
+          list(
+            a.availableDays.map((d) => row({ label: DAY_NAMES[d - 1], checked: a.longRunAnswered && a.longRunDay === d, onClick: () => choose((x) => { x.longRunDay = d; x.longRunAnswered = true; }) })),
+            row({ label: 'Sin preferencia', sub: 'Lo ubica el plan.', checked: a.longRunAnswered && a.longRunDay == null, onClick: () => choose((x) => { x.longRunDay = null; x.longRunAnswered = true; }) })),
+        ],
+      };
+    },
   },
 
   // ---- Confianza 3: cómo funciona ----
@@ -613,105 +732,101 @@ const SCREENS = [
       body: [
         header('Cómo funciona', 'Un plan que te dice qué hacer cada día.'),
         h('ul', { class: 'features' },
-          feature('person', 'Hecho a tu medida', 'Con tu objetivo, tu nivel, tus minutos y los días que elegiste.'),
+          feature('person', 'Hecho a tu medida', 'Con tu meta, tu nivel, lo que corres hoy y los días que elegiste.'),
           feature('gauge', 'El ritmo de cada sesión', 'Cuánto correr suave y a qué ritmo hacer el umbral, al segundo. Sin adivinar.'),
-          feature('battery', 'Esfuerzo bien dosificado', 'Los días exigentes nunca van seguidos ni pegados a la salida larga.'),
+          feature('battery', 'Esfuerzo bien dosificado', 'Los días exigentes nunca van seguidos ni pegados al fondo.'),
           feature('watch', 'Guía en tu reloj', 'Cada sesión llega a tu Apple Watch con alertas de ritmo en cada tramo.')),
       ],
       cta: { label: 'Continuar', onClick: next },
     }),
   },
 
-  // ---- Pregunta 10 ----
+  // ---- Inicio ----
   {
-    id: 'weeks',
+    id: 'start',
     kind: 'question',
     render: () => {
       const a = state.answers;
-      const value = a.weeks ?? 12;
-      const set = (n) => { a.weeks = Math.min(26, Math.max(1, n)); save(); render(); };
+      const t = todayIso();
+      const tomorrow = plusDays(t, 1);
+      const monday = plusDays(t, ((8 - weekday(t) - 1) % 7) + 1);
+      const quick = [t, tomorrow, monday];
+      const custom = validDate(a.startDate) && !quick.includes(a.startDate);
       return {
         body: [
-          header('Tu programa', '¿Cuántas semanas dura tu programa?', 'Entre 1 y 26 semanas.'),
-          h('div', { class: 'stepper' },
-            h('button', { type: 'button', class: 'stepper-button', 'aria-label': 'Una semana menos', disabled: value <= 1, onclick: () => set(value - 1) }, svg('minus')),
-            h('output', { class: 'big-number', 'aria-live': 'polite' }, `${value}`, h('small', {}, value === 1 ? 'semana' : 'semanas')),
-            h('button', { type: 'button', class: 'stepper-button', 'aria-label': 'Una semana más', disabled: value >= 26, onclick: () => set(value + 1) }, svg('plus'))),
-          h('div', { class: 'pills pills-center', role: 'radiogroup', 'aria-label': 'Atajos' },
-            [8, 12, 16].map((n) => h('button', { type: 'button', class: 'pill', role: 'radio', 'aria-checked': String(value === n), onclick: () => set(n) }, `${n} semanas`))),
+          header('Tu plan', '¿Cuándo quieres empezar tu plan?'),
+          list(
+            [['Hoy', t], ['Mañana', tomorrow], ['Próximo lunes', monday]].map(([label, date]) =>
+              row({ icon: 'calendar', label, sub: longDate(date), checked: a.startDate === date, onClick: () => choose((x) => { x.startDate = date; }) })),
+            datePickerRow({ label: custom ? capital(longDate(a.startDate)) : 'Elegir otra fecha', sub: custom ? 'Otra fecha' : null, checked: custom, min: t, max: plusDays(t, 183), value: a.startDate || t, onPick: (v) => choose((x) => { x.startDate = v; }) })),
         ],
-        cta: { label: 'Continuar', onClick: () => { if (a.weeks == null) a.weeks = value; next(); } },
       };
     },
   },
 
-  // ---- Pregunta 11 ----
-  {
-    id: 'startDate',
-    kind: 'question',
-    render: () => {
-      const a = state.answers;
-      const value = a.startDate || nextMonday();
-      const note = h('p', { class: 'note' }, dateText(value, false));
-      return {
-        body: [
-          header('Tu programa', '¿Cuándo quieres empezar?'),
-          h('label', { class: 'field', for: 'inicio' },
-            h('span', {}, 'Fecha de inicio'),
-            h('input', {
-              class: 'input',
-              id: 'inicio',
-              type: 'date',
-              min: isoDate(today()),
-              value,
-              oninput: (e) => {
-                a.startDate = e.target.value;
-                save();
-                note.textContent = dateText(a.startDate, false);
-                document.querySelector('.actions .cta').disabled = !validDate(a.startDate) || a.startDate < isoDate(today());
-              },
-            })),
-          note,
-        ],
-        cta: { label: 'Continuar', onClick: () => { if (!a.startDate) a.startDate = value; next(); } },
-      };
-    },
-  },
-
-  // ---- Pregunta 12 ----
+  // ---- Carrera ----
   {
     id: 'race',
     kind: 'question',
     render: () => {
       const a = state.answers;
-      const start = a.startDate || nextMonday();
-      const minRace = (() => { const d = new Date(`${start}T12:00:00`); d.setDate(d.getDate() + 7); return isoDate(d); })();
-      const raceOk = () => validDate(a.raceDate) && a.raceDate >= minRace;
-      const note = h('p', { class: 'note' }, raceNote(start));
+      const goal = goalOf() || GOALS[0];
+      const race = a.withRace === false ? null : a.raceDay;
+      const quick = goal.weeks.map((w) => [sundayOfWeek(w), w]);
+      const custom = validDate(race) && !quick.some(([d]) => d === race);
+      const start = startOrToday();
       return {
         body: [
-          header('Tu carrera', '¿Tienes fecha de carrera?'),
-          h('ul', { class: 'list', role: 'radiogroup', 'aria-labelledby': 'titulo' },
-            row({ label: 'Sí', sub: 'Eliges la fecha', icon: 'flag', checked: a.hasRace === 'yes', onClick: () => { a.hasRace = 'yes'; save(); render(); document.getElementById('carrera')?.focus(); } }),
-            row({ label: 'Sin carrera prevista', icon: 'shoe', checked: a.hasRace === 'no', onClick: () => { a.hasRace = 'no'; a.raceDate = ''; choose('hasRace', 'no'); } })),
-          a.hasRace === 'yes' && h('label', { class: 'field', for: 'carrera' },
-            h('span', {}, 'Fecha de la carrera'),
-            h('input', {
-              class: 'input',
-              id: 'carrera',
-              type: 'date',
-              min: minRace,
-              value: a.raceDate,
-              oninput: (e) => {
-                a.raceDate = e.target.value;
-                save();
-                note.textContent = raceNote(start);
-                document.querySelector('.actions .cta').disabled = !raceOk();
-              },
-            })),
-          note,
+          header('Tu carrera', '¿Cuándo es tu carrera?', goal.race ? 'Contamos las semanas desde tu inicio.' : `Si no tienes una, igual preparamos tus ${goal.short}.`),
+          list(
+            quick.map(([date, w]) => row({ lead: String(w), label: capital(longDate(date)), sub: `${w} semanas de plan`, badge: w === goal.recommended ? 'Recomendado' : null, checked: race === date, onClick: () => choose((x) => { x.raceDay = date; x.withRace = true; }) })),
+            datePickerRow({ label: custom ? capital(longDate(race)) : 'Elegir otra fecha', sub: custom ? `${weeksUntil(race)} semanas de plan` : null, checked: custom, min: start, max: plusDays(start, 26 * 7 - 1), value: validDate(race) ? race : sundayOfWeek(goal.recommended), onPick: (v) => choose((x) => { x.raceDay = v; x.withRace = true; }) }),
+            !goal.race && row({ icon: 'up', label: 'No tengo carrera', sub: `Solo quiero mejorar mi ${goal.short}.`, checked: a.withRace === false, onClick: () => choose((x) => { x.withRace = false; }) })),
         ],
-        cta: a.hasRace === 'yes' ? { label: 'Continuar', onClick: next, disabled: !raceOk() } : null,
+      };
+    },
+  },
+
+  // ---- Meta de tiempo (21K y 42K) ----
+  {
+    id: 'goalTime',
+    kind: 'question',
+    when: () => isRaceGoal(),
+    render: () => {
+      const a = state.answers;
+      const goal = goalOf();
+      const seconds = a.goalSeconds ?? estimatedGoalSeconds();
+      const none = a.goalTimeAnswered && a.goalSeconds == null;
+      const valid = none || paceOk(seconds, goal.meters);
+      return {
+        body: [
+          header('Tu meta', `¿Tienes una meta de tiempo para tus ${goal.short}?`, 'Opcional. Tu plan entrena desde tu forma actual.'),
+          h('div', { class: `field dim${none ? ' is-off' : ''}` },
+            timeWheels(seconds, (v) => { a.goalSeconds = v; a.goalTimeAnswered = true; save(); updateGoalTime(); })),
+          h('p', { class: 'note time-problem', role: 'alert', 'data-time-problem': '' }, valid ? '' : 'Revisa el tiempo: parece muy rápido o muy lento.'),
+          !none && a.goalSeconds == null && hint(`Estimado según tu marca: ${E.formatDuration(seconds)}. Muévelo o sigue sin meta.`),
+          h('div', { class: 'spaced' }, list(
+            row({ icon: 'flag', label: `Usar ${E.formatDuration(seconds)} como meta`, checked: a.goalSeconds != null && !none, onClick: () => set((x) => { x.goalSeconds = seconds; x.goalTimeAnswered = true; }) }),
+            row({ icon: 'none', label: 'Sin meta de tiempo', checked: none, onClick: () => set((x) => { x.goalSeconds = null; x.goalTimeAnswered = true; }) }))),
+        ],
+        cta: { label: 'Continuar', onClick: next, disabled: !(valid && (a.goalTimeAnswered || a.goalSeconds != null)) },
+      };
+    },
+  },
+
+  // ---- Duración (5K y 10K sin carrera) ----
+  {
+    id: 'weeks',
+    kind: 'question',
+    when: () => !isRaceGoal() && state.answers.withRace === false,
+    render: () => {
+      const goal = goalOf() || GOALS[0];
+      const start = startOrToday();
+      return {
+        body: [
+          header('Tu plan', '¿Cuánto quieres que dure tu plan?'),
+          list(goal.weeks.map((w) => row({ lead: String(w), label: `${w} semanas`, sub: `Terminas el ${longDate(plusDays(start, w * 7 - 1))}`, badge: w === goal.recommended ? 'Recomendado' : null, checked: state.answers.weeks === w, onClick: () => choose((x) => { x.weeks = w; }) }))),
+        ],
       };
     },
   },
@@ -735,46 +850,118 @@ const SCREENS = [
             h('div', { class: 'placeholder', role: 'note' }, h('b', {}, 'Espacio para números reales'), h('p', {}, 'Ej.: corredores activos o kilómetros conquistados. Se completa en PROOF.stats, en plan/plan.js.')),
             h('div', { class: 'placeholder', role: 'note' }, h('b', {}, 'Espacio para testimonios reales'), h('p', {}, 'Frases textuales de usuarios, con su permiso. Se completa en PROOF.testimonials, en plan/plan.js.')),
           ],
-          // En borrador se ve dónde irían los números que faltan.
-          !empty && !PROOF.stats.length && new URLSearchParams(window.location.search).has('borrador') &&
-            h('div', { class: 'placeholder placeholder-after', role: 'note' }, h('b', {}, 'Espacio para números reales'), h('p', {}, 'Solo visible con ?borrador. Se completa en PROOF.stats, en plan/plan.js.')),
         ],
         cta: { label: 'Continuar', onClick: next },
       };
     },
   },
 
-  // ---- Pregunta 13 ----
+  // ---- Fuerza ----
   {
-    id: 'reference',
+    id: 'strength',
     kind: 'question',
+    render: () => ({
+      body: [
+        header('Fuerza', '¿Te gustaría sumar fuerza a tu plan?'),
+        list(
+          row({ icon: 'dumbbell', label: 'Sí, añadir fuerza', sub: 'Ejercicios para corredores, con videos.', checked: state.answers.includeStrength === true, onClick: () => choose((x) => { x.includeStrength = true; }) }),
+          row({ icon: 'shoe', label: 'Solo quiero correr', sub: 'Puedes sumarla más adelante.', checked: state.answers.includeStrength === false, onClick: () => choose((x) => { x.includeStrength = false; }) })),
+      ],
+    }),
+  },
+  {
+    id: 'strengthLevel',
+    kind: 'question',
+    when: () => state.answers.includeStrength === true,
+    render: () => ({
+      body: [
+        header('Fuerza', '¿Qué experiencia tienes entrenando fuerza?'),
+        list(STRENGTH_LEVELS.map((l) => row({ label: l.label, checked: state.answers.strengthLevel === l.value, onClick: () => choose((x) => { x.strengthLevel = l.value; }) }))),
+      ],
+    }),
+  },
+  {
+    id: 'strengthFocus',
+    kind: 'question',
+    when: () => state.answers.includeStrength === true,
+    render: () => ({
+      body: [
+        header('Fuerza', '¿En qué quieres enfocarte?'),
+        list(
+          row({ icon: 'shoe', label: 'Fuerza para correr', sub: 'Piernas y tronco.', checked: state.answers.strengthFocus === 'legsCore', onClick: () => choose((x) => { x.strengthFocus = 'legsCore'; }) }),
+          row({ icon: 'person', label: 'Fuerza integral', sub: 'Cuerpo completo.', checked: state.answers.strengthFocus === 'fullBody', onClick: () => choose((x) => { x.strengthFocus = 'fullBody'; }) })),
+      ],
+    }),
+  },
+  {
+    id: 'strengthMinutes',
+    kind: 'question',
+    when: () => state.answers.includeStrength === true,
+    render: () => ({
+      body: [
+        header('Fuerza', '¿Cuánto tiempo tienes por sesión?'),
+        list([20, 30, 45].map((m) => row({ lead: String(m), label: `${m} minutos`, badge: m === 30 ? 'Recomendado' : null, checked: state.answers.strengthMinutes === m, onClick: () => choose((x) => { x.strengthMinutes = m; }) }))),
+      ],
+      cta: { label: 'Continuar', onClick: next },
+    }),
+  },
+  {
+    id: 'strengthPerWeek',
+    kind: 'question',
+    when: () => state.answers.includeStrength === true,
+    render: () => ({
+      body: [
+        header('Fuerza', '¿Cuántas sesiones de fuerza quieres por semana?'),
+        chips([1, 2], { label: String, tall: true, selected: (v) => v === state.answers.strengthPerWeek, onPick: (v) => choose((x) => { x.strengthPerWeek = v; }), aria: 'Sesiones por semana' }),
+        hint('Una o dos sesiones bastan para correr mejor.'),
+      ],
+    }),
+  },
+  {
+    id: 'strengthDays',
+    kind: 'question',
+    when: () => state.answers.includeStrength === true,
     render: () => {
       const a = state.answers;
-      if (!a.refTime || a.refSuggested) suggestReference();
-      const result = paces();
+      const need = a.strengthPerWeek || 1;
+      const n = a.strengthDays.length;
       return {
         body: [
-          header('Tu ritmo', '¿Cuál es tu marca reciente?', 'Elige la distancia y gira las ruedas hasta tu tiempo. Viene con un valor sugerido para tu nivel.'),
-          h('div', { class: 'pills', role: 'radiogroup', 'aria-label': 'Distancia' },
-            E.SUPPORTED_METERS.map((m) => h('button', {
-              type: 'button',
-              class: 'pill',
-              role: 'radio',
-              'aria-checked': String(a.refMeters === m),
-              onclick: () => { a.refMeters = m; if (a.refSuggested) suggestReference(); save(); render(); },
-            }, E.DISTANCE_LABELS[m]))),
-          h('div', { class: 'field' },
-            h('span', { 'data-time-label': '' }, a.refSuggested ? 'Tiempo sugerido' : 'Tu tiempo'),
-            timeWheels(a.refTime, (seconds) => {
-              a.refTime = E.formatDuration(seconds);
-              a.refSuggested = false;
-              save();
-              updateTime();
-            })),
-          h('p', { class: 'note time-problem', role: 'alert', 'data-time-problem': '' }, a.refTime ? timeProblem() : ''),
-          h('div', { class: 'metrics', 'data-metrics': '' }, result && metricsFor(result)),
+          header('Fuerza', '¿Qué días te acomoda entrenar fuerza?', 'Pueden ser distintos de tus días de carrera.'),
+          chips([1, 2, 3, 4, 5, 6, 7], { label: (d) => DAY_CHIPS[d - 1], selected: (d) => a.strengthDays.includes(d), onPick: (d) => set((x) => { x.strengthDays = toggleDay(x.strengthDays, d); }), aria: 'Días de fuerza' }),
+          hint(n >= need ? 'El plan deja descanso entre fuerza y tus días más exigentes.' : `Elige al menos ${plural(need, 'día', 'días')}.`),
         ],
-        cta: { label: 'Crear mi plan', onClick: () => { a.refConfirmed = true; next(); }, disabled: !!timeProblem() },
+        cta: { label: 'Continuar', onClick: next, disabled: n < need },
+      };
+    },
+  },
+  {
+    id: 'gear',
+    kind: 'question',
+    when: () => state.answers.includeStrength === true,
+    render: () => {
+      const a = state.answers;
+      const toggle = (g) => set((x) => {
+        const has = (k) => x.gear.includes(k);
+        if (g === 'fullGym') {
+          x.gear = has('fullGym') ? x.gear.filter((k) => k !== 'fullGym') : [...new Set([...x.gear, 'fullGym', ...FULL_GYM])];
+          return;
+        }
+        x.gear = has(g) ? x.gear.filter((k) => k !== g) : [...x.gear, g];
+        // Quitar algo del gimnasio deja de ser «completo».
+        if (FULL_GYM.includes(g) && !x.gear.includes(g)) x.gear = x.gear.filter((k) => k !== 'fullGym');
+      });
+      return {
+        body: [
+          header('Fuerza', '¿Con qué equipo cuentas?', '«Gimnasio completo» marca todo: quita lo que no tengas.'),
+          h('ul', { class: 'list', role: 'group', 'aria-labelledby': 'titulo' },
+            GEAR.map(([key, label]) => [
+              row({ label, multi: true, checked: a.gear.includes(key), onClick: () => toggle(key) }),
+              key === 'dumbbells' && a.gear.includes('dumbbells') && h('li', { class: 'sub-choice' },
+                chips([1, 2], { label: (v) => (v === 1 ? 'Una' : 'Dos'), selected: (v) => v === a.dumbbellUnits, onPick: (v) => set((x) => { x.dumbbellUnits = v; }), aria: 'Mancuernas' })),
+            ])),
+        ],
+        cta: { label: 'Continuar', onClick: next, disabled: !a.gear.length },
       };
     },
   },
@@ -783,23 +970,21 @@ const SCREENS = [
     id: 'loading',
     kind: 'loading',
     render: () => {
-      const text = h('p', { 'aria-live': 'polite' }, 'Leyendo tus respuestas');
-      const lines = ['Leyendo tus respuestas', 'Calculando tus ritmos', 'Repartiendo tu semana'];
-      const step = reduceMotion() ? 300 : 800;
-      lines.forEach((line, i) => window.setTimeout(() => { if (state.step === 'loading') text.textContent = line; }, step * i));
+      const goal = goalOf();
+      const text = h('p', { 'aria-live': 'polite' }, 'Revisamos tus días, tu nivel y tu meta.');
       window.clearTimeout(advanceTimer);
-      advanceTimer = window.setTimeout(next, step * lines.length);
+      advanceTimer = window.setTimeout(next, reduceMotion() ? 300 : 1400);
       const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       ring.setAttribute('class', 'ring');
       ring.setAttribute('viewBox', '0 0 72 72');
       ring.setAttribute('aria-hidden', 'true');
       ring.innerHTML = '<circle class="track" cx="36" cy="36" r="32"/><circle class="fill" cx="36" cy="36" r="32"/>';
-      return { className: 'loading', body: [ring, h('h1', { id: 'titulo' }, 'Creando tu plan'), text] };
+      return { className: 'loading', body: [ring, h('h1', { id: 'titulo' }, `Armando tu plan${goal ? ` de ${goal.short}` : ''}…`), text] };
     },
   },
 
   { id: 'summary', kind: 'summary', render: renderPlan },
-  { id: 'account', kind: 'account', render: renderAccount },
+  { id: 'save', kind: 'account', when: () => !state.account, render: () => renderAccount('late') },
   { id: 'paywall', kind: 'paywall', render: renderPaywall },
 ];
 
@@ -821,10 +1006,22 @@ function metricsFor(r) {
   ];
 }
 
-function raceNote(start) {
-  const a = state.answers;
-  const weeks = weeksBetween(start, a.raceDate);
-  return a.hasRace === 'yes' && weeks ? `Faltan ${weeks} semanas desde tu inicio.` : '';
+// Fila «Elegir otra fecha» con el calendario del teléfono.
+function datePickerRow({ label, sub, checked, min, max, value, onPick }) {
+  const input = h('input', {
+    class: 'date-overlay',
+    type: 'date',
+    min,
+    max,
+    value,
+    tabindex: '-1',
+    'aria-hidden': 'true',
+    onchange: (e) => { if (validDate(e.target.value) && e.target.value >= min && e.target.value <= max) onPick(e.target.value); },
+  });
+  const li = row({ icon: 'calendar', label, sub, checked, onClick: () => { try { input.showPicker(); } catch (_) { input.focus(); input.click(); } } });
+  li.classList.add('date-row');
+  li.append(input);
+  return li;
 }
 
 // ---- Ruedas para elegir un tiempo (horas, minutos, segundos) ----
@@ -876,13 +1073,13 @@ function wheelColumn({ values, value, unit, label, onChange }) {
   return h('div', { class: 'wheel-column' }, col, h('span', { class: 'wheel-unit', 'aria-hidden': 'true' }, unit));
 }
 
-function timeWheels(text, onChange) {
-  const total = E.parseTime(text) || 0;
+function timeWheels(total, onChange) {
   const parts = { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60), s: total % 60 };
   const range = (n) => Array.from({ length: n }, (_, i) => i);
   const change = (key) => (v) => {
     parts[key] = v;
-    onChange(parts.h * 3600 + parts.m * 60 + parts.s);
+    const seconds = parts.h * 3600 + parts.m * 60 + parts.s;
+    if (seconds > 0) onChange(seconds);
   };
   return h('div', { class: 'wheels' },
     wheelColumn({ values: range(7), value: parts.h, unit: 'h', label: 'Horas', onChange: change('h') }),
@@ -890,77 +1087,155 @@ function timeWheels(text, onChange) {
     wheelColumn({ values: range(60), value: parts.s, unit: 's', label: 'Segundos', onChange: change('s') }));
 }
 
-// Actualiza solo los ritmos mientras se elige el tiempo, sin redibujar las ruedas.
-function updateTime() {
-  const box = document.querySelector('[data-metrics]');
-  const button = document.querySelector('.actions .cta');
-  const problem = timeProblem();
+const TIME_PROBLEM = 'Revisa el tiempo: parece muy rápido o muy lento.';
+
+// Mientras giran las ruedas se actualiza solo lo que depende del tiempo.
+function updateReference() {
+  const a = state.answers;
+  const valid = a.referenceUnknown || paceOk(referenceSeconds(), a.referenceMeters);
   const result = paces();
-  if (box) box.replaceChildren(...(result ? metricsFor(result).filter(Boolean) : []));
-  if (button) button.disabled = !!problem;
+  const box = document.querySelector('[data-metrics]');
+  if (box) box.replaceChildren(...(result && !a.referenceUnknown ? metricsFor(result).filter(Boolean) : []));
   const warning = document.querySelector('[data-time-problem]');
-  if (warning) warning.textContent = problem;
-  const label = document.querySelector('[data-time-label]');
-  if (label) label.textContent = state.answers.refSuggested ? 'Tiempo sugerido' : 'Tu tiempo';
+  if (warning) warning.textContent = valid ? '' : TIME_PROBLEM;
+  const button = document.querySelector('.actions .cta');
+  if (button) button.disabled = !valid;
 }
 
-// Lo que el motor de la app necesita, con las respuestas de las 13 preguntas.
-function engineAnswers() {
+function updateGoalTime() {
   const a = state.answers;
+  const valid = paceOk(a.goalSeconds, goalOf().meters);
+  const warning = document.querySelector('[data-time-problem]');
+  if (warning) warning.textContent = valid ? '' : TIME_PROBLEM;
+  const rows = document.querySelectorAll('.screen .list .row');
+  if (rows[0]) {
+    rows[0].querySelector('b').textContent = `Usar ${E.formatDuration(a.goalSeconds)} como meta`;
+    rows[0].setAttribute('aria-checked', 'true');
+  }
+  if (rows[1]) rows[1].setAttribute('aria-checked', 'false');
+  document.querySelector('.screen .hint')?.remove();
+  const button = document.querySelector('.actions .cta');
+  if (button) button.disabled = !valid;
+}
+
+// ---- Comprobación (las reglas simples del motor de carrera de la app) ----
+// La app vuelve a comprobar todo con sus generadores reales al armar el plan.
+function checkPlan(a = state.answers) {
+  const goal = goalOf(a);
+  if (!goal) return { message: 'Elige la distancia.', fixes: [{ label: 'Elegir distancia', step: 'goal' }] };
+  if (!goal.race) return null;
+  const shorter = goal.value === 'marathon' ? 'halfMarathon' : 'tenK';
+  const shorterLabel = goal.value === 'marathon' ? '21K' : '10K';
+  if (a.experience === 'starting' || currentMinutes(a) === 0) {
+    return {
+      message: `Para ${goal.short} primero necesitas una base. Empieza con 10K o 5K y llega más lejos después.`,
+      fixes: [
+        { label: 'Preparar 10K', apply: (x) => switchGoal(x, 'tenK') },
+        { label: 'Preparar 5K', apply: (x) => switchGoal(x, 'fiveK') },
+      ],
+    };
+  }
+  const weeks = planWeeks(a);
+  if (weeks == null) return { message: 'Elige la fecha de tu carrera.', fixes: [{ label: 'Elegir la fecha de la carrera', step: 'race' }] };
+  if (weeks < goal.minWeeks) {
+    return {
+      message: `Tu carrera llega muy pronto. ${goal.short} necesita al menos ${goal.minWeeks} semanas.`,
+      fixes: [{ label: 'Elegir otra fecha', step: 'race' }, { label: `Preparar ${shorterLabel}`, apply: (x) => switchGoal(x, shorter) }],
+    };
+  }
+  if (weeks > goal.maxWeeks) {
+    // Empezar el lunes de la semana que deja las semanas recomendadas.
+    const startIso = plusDays(a.raceDay, -(goal.recommended - 1) * 7 - weekday(a.raceDay) + 1);
+    return {
+      message: 'Tu carrera queda muy lejos para empezar ahora.',
+      fixes: [{ label: `Empezar el ${shortDate(startIso)}`, apply: (x) => { x.startDate = startIso; } }, { label: 'Elegir otra fecha', step: 'race' }],
+    };
+  }
+  return null;
+}
+
+let fixReturn = null; // pregunta abierta desde «Ajustemos un detalle»
+
+function applyFix(fix) {
+  if (fix.apply) set(fix.apply);
+  if (fix.step) {
+    fixReturn = 'summary';
+    go(fix.step);
+  }
+}
+
+// Lo que el motor de 5K y 10K de la app necesita para la semana tipo.
+function engineAnswers(a = state.answers) {
   return {
-    experience: a.level,
-    minutes: a.minutes ?? 0,
+    experience: a.experience,
+    minutes: currentMinutes(a),
     currentDays: a.currentDays ?? 0,
-    maxSessions: a.sessions ?? 3,
+    maxSessions: a.weeklySessions ?? 3,
     availableDays: a.availableDays.length ? a.availableDays : [1, 2, 3, 4, 5, 6, 7],
     longRunDay: a.longRunDay,
-    refMeters: a.refMeters,
-    refSeconds: E.parseTime(a.refTime),
+    refMeters: a.referenceMeters,
+    refSeconds: referenceSeconds(a),
   };
 }
 
 function renderPlan() {
   const a = state.answers;
-  const week = E.buildWeek(engineAnswers());
-  const result = paces();
+  const problem = checkPlan();
+  if (problem) {
+    return {
+      className: 'value plan-screen',
+      body: [
+        header('Tu plan', 'Ajustemos un detalle.', problem.message),
+        problem.fixes.length > 1 && list(problem.fixes.slice(1).map((f) => row({ label: f.label, onClick: () => applyFix(f) }))),
+      ],
+      cta: { label: problem.fixes[0].label, onClick: () => applyFix(problem.fixes[0]) },
+    };
+  }
   const goal = goalOf();
-  const count = week.sessions.filter((s) => s.session).length;
-  const raceWeeks = a.hasRace === 'yes' ? weeksBetween(a.startDate, a.raceDate) : null;
+  const week = goal.race ? null : E.buildWeek(engineAnswers());
+  const runDays = week ? week.sessions.filter((s) => s.session).length : Math.min(a.weeklySessions || 3, a.availableDays.length || 7);
+  const strength = a.includeStrength ? (a.strengthPerWeek || 2) : 0;
+  const result = paces();
+  const rows = [
+    ['calendar', `${planWeeks()} semanas de entrenamiento`],
+    ['shoe', `${plural(runDays, 'día', 'días')} de carrera por semana`],
+    strength > 0 && ['dumbbell', `${plural(strength, 'sesión', 'sesiones')} de fuerza por semana`],
+    a.longRunDay && ['flag', `Fondo los ${weekdayPlural(a.longRunDay)}`],
+    needsRace() && validDate(a.raceDay) && ['trophy', `Carrera el ${longDate(a.raceDay)}`],
+  ].filter(Boolean);
   return {
     className: 'value plan-screen',
     body: [
-      header('Tu plan está listo', goal ? goal.plan : 'Tu plan.'),
-      h('p', { class: 'lead' },
-        `Nivel ${E.LEVEL_NAMES[week.level]} · ${count} ${count === 1 ? 'salida' : 'salidas'} · ${minutesLabel(Math.round(week.totalSeconds / 60))} por semana`),
-      h('div', { class: 'metrics' },
-        metric('Programa', `${a.weeks ?? 12} semanas`, `desde el ${dateText(a.startDate)}`),
-        raceWeeks && metric('Tu carrera', dateText(a.raceDate), `en ${raceWeeks} semanas`),
-        result && metricsFor(result)),
-      a.refSuggested && h('p', { class: 'note' }, 'Ritmos calculados con la marca sugerida para tu nivel.'),
-      raceWeeks && a.weeks && raceWeeks > a.weeks && h('p', { class: 'note' }, `Tu carrera es en ${raceWeeks} semanas y tu programa dura ${a.weeks}. En la app puedes alargarlo hasta la fecha de la carrera.`),
-      week.level === 'start' && h('p', { class: 'note' }, `Semana 1 de ${E.C25K_WEEKS}: cada semana corres un poco más.`),
-      h('h2', { class: 'section-title' }, 'Tu semana tipo'),
-      h('ol', { class: 'week', 'aria-label': 'Semana tipo' },
-        week.sessions.map(({ weekday, session }) =>
-          h('li', { class: `day day-${session ? session.kind : 'rest'}` },
-            h('span', { class: 'day-name' }, DAY_SHORT[weekday - 1]),
-            h('div', { class: 'day-body' },
-              h('b', {}, session ? session.title : 'Descanso'),
-              session && h('small', {}, session.detail))))),
+      header('Tu plan está listo', 'Ya elegiste tu meta y tus días.', 'Este es el plan que vamos a crear para ti.'),
+      h('div', { class: 'plan-card' },
+        h('p', { class: 'plan-card-title' }, 'PREPÁRATE PARA TUS ', h('span', {}, goal.short)),
+        h('ul', {}, rows.map(([icon, text]) => h('li', {}, svg(icon), h('span', {}, text))))),
+      result && h('div', { class: 'metrics' }, metricsFor(result)),
+      (a.referenceUnknown || a.referenceSeconds == null) && h('p', { class: 'note' }, 'Ritmos calculados con la marca sugerida para tu nivel.'),
+      week && [
+        h('h2', { class: 'section-title' }, 'Tu semana tipo'),
+        week.level === 'start' && h('p', { class: 'note' }, `Semana 1 de ${E.C25K_WEEKS}: cada semana corres un poco más.`),
+        h('ol', { class: 'week', 'aria-label': 'Semana tipo' },
+          week.sessions.map(({ weekday: wd, session }) =>
+            h('li', { class: `day day-${session ? session.kind : 'rest'}` },
+              h('span', { class: 'day-name' }, DAY_SHORT[wd - 1]),
+              h('div', { class: 'day-body' },
+                h('b', {}, session ? session.title : 'Descanso'),
+                session && h('small', {}, session.detail))))),
+      ],
       h('p', { class: 'note' }, 'Plan orientativo. No es una recomendación deportiva validada ni reemplaza a un profesional.'),
     ],
-    cta: { label: 'Guardar mi plan', onClick: next },
+    cta: { label: 'Continuar', onClick: next },
   };
 }
 
-// Pantalla final: descargar la app. Sin precios ni planes; siempre se ven
-// los dos botones (primero el de la tienda de su teléfono).
-// ---- Guarda tu plan: crear cuenta ----
-// Navegadores dentro de Instagram o Facebook: Google no deja entrar desde ahí.
+// ---- Cuenta: como Runna, con Apple, Google o correo ----
+// Navegadores dentro de Instagram o Facebook: Google y Apple no dejan entrar
+// desde ahí.
 const inAppBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok/i.test(navigator.userAgent || '');
 
 const ACCOUNT_ERRORS = {
-  'auth/popup-blocked': 'Tu navegador bloqueó la ventana de Google. Usa tu correo, o permite ventanas emergentes y vuelve a intentarlo.',
+  'auth/popup-blocked': 'Tu navegador bloqueó la ventana para entrar. Usa tu correo, o permite ventanas emergentes y vuelve a intentarlo.',
   'auth/invalid-email': 'Revisa el correo: parece que está mal escrito.',
   'auth/missing-password': 'Escribe una contraseña de al menos 6 caracteres.',
   'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
@@ -969,19 +1244,22 @@ const ACCOUNT_ERRORS = {
   'auth/invalid-login-credentials': 'Ese correo ya tiene cuenta en KipZone y la contraseña no coincide.',
   'auth/too-many-requests': 'Demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.',
   'auth/network-request-failed': 'No hay conexión. Revisa tu internet y vuelve a intentarlo.',
-  'auth/operation-not-allowed': 'Este método todavía no está activado. Prueba con el otro.',
+  'auth/operation-not-allowed': 'Este método todavía no está activado. Prueba con otro.',
   'auth/account-exists-with-different-credential': 'Ese correo ya tiene cuenta en KipZone con otro método. Entra con ese método.',
 };
 const SILENT_ERRORS = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'];
+const PROVIDER_NAMES = { apple: 'Apple', google: 'Google' };
 
 let accountBusy = false;
 let accountError = '';
 let accountResetOffer = false;
 let accountEmail = '';
+let showEmail = false;
 
 function accountLabel(account) {
   if (!account) return '';
-  return account.provider === 'google' ? `tu cuenta de Google${account.email ? ` (${account.email})` : ''}` : `tu correo ${account.email}`;
+  if (account.provider === 'password') return `tu correo ${account.email}`;
+  return `tu cuenta de ${PROVIDER_NAMES[account.provider] || 'Google'}${account.email ? ` (${account.email})` : ''}`;
 }
 
 async function saveAccount(method, email, password) {
@@ -1002,26 +1280,20 @@ async function saveAccount(method, email, password) {
     accountBusy = false;
     const code = error && error.code;
     if (!SILENT_ERRORS.includes(code)) {
-      accountError = ACCOUNT_ERRORS[code] || 'No pudimos guardar tu plan. Vuelve a intentarlo en un momento.';
-      accountResetOffer = ['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(code);
-      track('embudo_cuenta_error', { codigo: code || 'desconocido' });
+      accountError = method !== 'email' && ['auth/invalid-credential', 'auth/operation-not-allowed', 'auth/unauthorized-domain', 'auth/invalid-oauth-client-id'].includes(code)
+        ? `No pudimos entrar con ${PROVIDER_NAMES[method]}. Prueba con otro método.`
+        : ACCOUNT_ERRORS[code] || 'No pudimos guardar tu plan. Vuelve a intentarlo en un momento.';
+      accountResetOffer = method === 'email' && ['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(code);
+      track('embudo_cuenta_error', { codigo: code || 'desconocido', metodo: method });
     }
     render();
   }
 }
 
-function renderAccount() {
+function renderAccount(when) {
   const goal = goalOf();
-  if (state.account) {
-    return {
-      className: 'value account-screen',
-      body: [
-        header('Tu plan está guardado', 'Listo, tu plan quedó en tu cuenta.', `Entra a la app de KipZone con ${accountLabel(state.account)} y lo vas a encontrar ahí.`),
-      ],
-      cta: { label: 'Continuar', onClick: next },
-    };
-  }
-  const blockedGoogle = inAppBrowser();
+  const early = when === 'early';
+  const blocked = inAppBrowser();
   const email = h('input', { class: 'input', id: 'correo', type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'tu@correo.com', value: accountEmail, oninput: (e) => { accountEmail = e.target.value; } });
   const password = h('input', { class: 'input', id: 'clave', type: 'password', autocomplete: 'new-password', placeholder: 'Al menos 6 caracteres', minlength: '6' });
   const submit = (e) => {
@@ -1032,15 +1304,19 @@ function renderAccount() {
   return {
     className: 'value account-screen',
     body: [
-      header('Guarda tu plan', goal && goal.meters ? `Guarda tu plan para el ${goal.short}.` : 'Guarda tu plan.', 'Crea tu cuenta de KipZone. Después entras a la app con esta misma cuenta y tu plan te estará esperando.'),
-      blockedGoogle
-        ? h('p', { class: 'note account-hint' }, 'Para usar Google, abre esta página en Safari o Chrome (menú ··· → «Abrir en el navegador»). O usa tu correo aquí abajo.')
-        : h('button', { type: 'button', class: 'cta cta-secondary google-button', disabled: accountBusy, onclick: () => saveAccount('google') }, svg('google'), 'Continuar con Google'),
-      !blockedGoogle && h('p', { class: 'divider' }, h('span', {}, 'o con tu correo')),
-      h('form', { class: 'account-form', onsubmit: submit, novalidate: true },
+      early
+        ? header('Tu cuenta', 'Guarda tu progreso.', 'Crea tu cuenta de KipZone. Entras a la app con ella y tu plan te estará esperando.')
+        : header('Guarda tu plan', goal ? `Guarda tu plan de ${goal.short}.` : 'Guarda tu plan.', 'Crea tu cuenta de KipZone. Entras a la app con ella y tu plan te estará esperando.'),
+      blocked
+        ? h('p', { class: 'note account-hint' }, 'Para usar Apple o Google, abre esta página en Safari o Chrome (menú ··· → «Abrir en el navegador»). O usa tu correo aquí abajo.')
+        : h('div', { class: 'account-buttons' },
+          h('button', { type: 'button', class: 'cta apple-button', disabled: accountBusy, onclick: () => saveAccount('apple') }, svg('apple'), 'Continuar con Apple'),
+          h('button', { type: 'button', class: 'cta cta-secondary google-button', disabled: accountBusy, onclick: () => saveAccount('google') }, svg('google'), 'Continuar con Google'),
+          !showEmail && h('button', { type: 'button', class: 'cta cta-secondary', disabled: accountBusy, onclick: () => { showEmail = true; render(); document.getElementById('correo')?.focus(); } }, 'Continuar con correo')),
+      (blocked || showEmail) && h('form', { class: 'account-form', onsubmit: submit, novalidate: true },
         h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo'), email),
         h('label', { class: 'field', for: 'clave' }, h('span', {}, 'Contraseña'), password),
-        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : 'Guardar mi plan')),
+        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : 'Continuar')),
       accountError && h('p', { class: 'note account-error', role: 'alert' }, accountError),
       accountResetOffer && h('button', {
         type: 'button',
@@ -1056,8 +1332,8 @@ function renderAccount() {
           render();
         },
       }, 'Olvidé mi contraseña'),
-      h('p', { class: 'note' }, 'Si ya tienes cuenta en KipZone, usa la misma y tu plan quedará ahí.'),
-      h('button', { type: 'button', class: 'text-button skip-button', onclick: () => go('paywall') }, 'Ahora no, solo quiero descargar la app'),
+      h('p', { class: 'note' }, 'Si ya tienes cuenta en KipZone, usa la misma.'),
+      h('button', { type: 'button', class: 'text-button skip-button', onclick: early ? next : () => go('paywall') }, early ? 'Ahora no' : 'Ahora no, solo quiero descargar la app'),
     ],
   };
 }
@@ -1095,21 +1371,19 @@ function proFeatures() {
 function answersSummary() {
   const a = state.answers;
   const goal = goalOf();
-  const km = (key) => (a[`${key}Unknown`] ? 'No lo sé' : parseKm(a[key]) != null ? `${parseKm(a[key])} km` : '');
   const rows = [
-    ['Objetivo', goal?.label],
-    ['Nivel', LEVELS.find((l) => l.value === a.level)?.label],
-    ['Días que corres', a.currentDays != null ? String(a.currentDays) : ''],
-    ['Minutos por semana', a.minutes != null ? String(a.minutes) : ''],
-    ['Volumen semanal', km('weeklyKm')],
-    ['Tirada más larga', km('longestKm')],
-    ['Salidas por semana', a.sessions ? String(a.sessions) : ''],
+    ['Distancia', goal?.title],
+    ['Nivel', LEVELS.find((l) => l.value === a.experience)?.label],
+    ['Hoy corres', a.currentDays === 0 ? 'Todavía no corro' : a.currentDays ? `${a.currentDays} × ${a.minutesPerRun || 0} min` : ''],
+    ['Marca', a.referenceUnknown || a.referenceSeconds == null ? 'Sugerida para tu nivel' : `${GOALS.find((g) => g.meters === a.referenceMeters)?.short} en ${E.formatDuration(a.referenceSeconds)}`],
+    ['Días de carrera', a.weeklySessions ? String(a.weeklySessions) : ''],
     ['Días disponibles', a.availableDays.map((d) => DAY_SHORT[d - 1]).join(', ')],
-    ['Salida larga', a.longRunDay ? DAY_NAMES[a.longRunDay - 1] : ''],
-    ['Duración', a.weeks ? `${a.weeks} semanas` : ''],
-    ['Inicio', dateText(a.startDate)],
-    ['Carrera', a.hasRace === 'yes' ? dateText(a.raceDate) : a.hasRace === 'no' ? 'Sin carrera prevista' : ''],
-    ['Marca reciente', a.refTime ? `${E.DISTANCE_LABELS[a.refMeters]} en ${a.refTime}${a.refSuggested ? ' (sugerida)' : ''}` : ''],
+    ['Fondo', a.longRunAnswered ? (a.longRunDay ? DAY_NAMES[a.longRunDay - 1] : 'Sin preferencia') : ''],
+    ['Inicio', capital(longDate(a.startDate))],
+    ['Carrera', needsRace() ? capital(longDate(a.raceDay)) : a.withRace === false ? 'No tengo carrera' : ''],
+    ['Meta de tiempo', isRaceGoal() && a.goalTimeAnswered ? (a.goalSeconds ? E.formatDuration(a.goalSeconds) : 'Sin meta') : ''],
+    ['Duración', planWeeks() ? `${planWeeks()} semanas` : ''],
+    ['Fuerza', a.includeStrength === true ? `${a.strengthPerWeek || 2} × ${a.strengthMinutes} min por semana` : a.includeStrength === false ? 'Solo correr' : ''],
   ].filter((x) => x[1]);
   return h('details', { class: 'answers' },
     h('summary', {}, 'Tus respuestas'),
@@ -1134,13 +1408,13 @@ function renderPaywall() {
 
   // Pago en la web: con cuenta y con el enlace de RevenueCat configurado.
   if (url) {
-    track('embudo_pago_visto', { objetivo: a.goal, nivel: a.level });
+    track('embudo_pago_visto', { objetivo: a.goal, nivel: a.experience });
     return {
       className: 'paywall',
       body: [
         h('span', { class: 'pro-badge' }, 'KipZone Pro'),
         h('h1', { id: 'titulo' }, 'Activa KipZone Pro y empieza hoy.'),
-        h('p', { class: 'lead' }, goal && goal.meters ? `Tu plan para el ${goal.short} queda activo en la app apenas pagues.` : 'Tu plan queda activo en la app apenas pagues.'),
+        h('p', { class: 'lead' }, goal ? `Tu plan de ${goal.short} queda activo en la app apenas pagues.` : 'Tu plan queda activo en la app apenas pagues.'),
         proFeatures(),
         h('ol', { class: 'steps' },
           h('li', {}, h('span', {}, h('b', {}, 'Activa KipZone Pro'), ' aquí, con tu tarjeta.')),
@@ -1161,19 +1435,19 @@ function renderPaywall() {
   }
 
   // Descarga: Pro se activa dentro de la app.
-  track('embudo_descarga_vista', { objetivo: a.goal, nivel: a.level });
+  track('embudo_descarga_vista', { objetivo: a.goal, nivel: a.experience });
   const login = state.account ? ` y entra con ${accountLabel(state.account)}` : ', e inicia sesión';
   return {
     className: 'paywall',
     body: [
       h('span', { class: 'pro-badge' }, 'KipZone Pro'),
       h('h1', { id: 'titulo' }, 'Descarga KipZone y empieza tu plan.'),
-      h('p', { class: 'lead' }, goal && goal.meters ? `Tu plan para el ${goal.short} te espera en la app, con KipZone Pro:` : 'Tu plan te espera en la app, con KipZone Pro:'),
+      h('p', { class: 'lead' }, goal ? `Tu plan de ${goal.short} te espera en la app, con KipZone Pro:` : 'Tu plan te espera en la app, con KipZone Pro:'),
       proFeatures(),
       h('ol', { class: 'steps' },
         h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ` desde la App Store o Google Play${login}.`)),
         h('li', {}, h('span', {}, h('b', {}, 'Activa KipZone Pro'), ' dentro de la app.')),
-        h('li', {}, h('span', {}, h('b', {}, 'Entra a Mi entrenamiento'), state.account ? ': tu plan te estará esperando.' : ' y responde Mi objetivo con estas mismas respuestas. Tu plan queda listo.'))),
+        h('li', {}, h('span', {}, h('b', {}, 'Entra a Mi entrenamiento'), state.account ? ': tu plan te estará esperando.' : ' y responde estas mismas preguntas. Tu plan queda listo.'))),
       answersSummary(),
     ],
     custom: storeButtons('Descarga gratis · Activas Pro dentro de la app'),
@@ -1231,51 +1505,60 @@ const brandEl = document.querySelector('[data-brand]');
 const progressEl = document.querySelector('[data-progress]');
 
 let state = load();
+lastAnswersJson = JSON.stringify(state.answers);
 let accountUid = null;
 if (!Object.keys(state.utm).length) state.utm = readUtm();
 let goingBack = false;
 
 const active = () => SCREENS.filter((s) => !s.when || s.when(state.answers));
 const questions = () => active().filter((s) => s.kind === 'question');
-const current = () => active().find((s) => s.id === state.step) || SCREENS[0];
+const current = () => SCREENS.find((s) => s.id === state.step) || SCREENS[0];
 
 function hasProgress() {
   return Boolean(state.answers.goal);
 }
 
+// Cuándo está respondida cada pregunta (las mismas condiciones de la app).
+const done = {
+  goal: () => !!state.answers.goal,
+  level: () => !!state.answers.experience,
+  current: () => { const a = state.answers; return a.currentDays != null && (a.currentDays === 0 || a.minutesPerRun != null); },
+  reference: () => { const a = state.answers; return a.referenceUnknown || paceOk(referenceSeconds(), a.referenceMeters); },
+  frequency: () => (state.answers.weeklySessions || 0) >= 3,
+  available: () => state.answers.availableDays.length >= (state.answers.weeklySessions || 3),
+  longRun: () => state.answers.longRunAnswered,
+  start: () => validDate(state.answers.startDate),
+  race: () => { const a = state.answers; return (a.withRace !== false && validDate(a.raceDay)) || (!isRaceGoal() && a.withRace === false); },
+  goalTime: () => state.answers.goalTimeAnswered || state.answers.goalSeconds != null,
+  weeks: () => !!state.answers.weeks,
+  strength: () => state.answers.includeStrength != null,
+  strengthLevel: () => !!state.answers.strengthLevel,
+  strengthFocus: () => !!state.answers.strengthFocus,
+  strengthMinutes: () => [20, 30, 45].includes(state.answers.strengthMinutes),
+  strengthPerWeek: () => !!state.answers.strengthPerWeek,
+  strengthDays: () => state.answers.strengthDays.length >= (state.answers.strengthPerWeek || 1),
+  gear: () => state.answers.gear.length > 0,
+};
+
 // Al volver otro día: si ya respondió todo, va a donde quedó (plan o pago);
 // si no, a la primera pregunta sin responder.
 function resumeStep() {
-  const pending = firstUnanswered();
-  if (pending !== 'summary') return pending;
-  return ['summary', 'account', 'paywall'].includes(savedStep) ? savedStep : 'summary';
+  const pending = questions().find((q) => !done[q.id]());
+  if (pending) return pending.id;
+  return ['summary', 'save', 'paywall'].includes(savedStep) && active().some((s) => s.id === savedStep) ? savedStep : 'summary';
 }
 
-function firstUnanswered() {
-  const a = state.answers;
-  const done = {
-    goal: !!a.goal,
-    level: !!a.level,
-    currentDays: a.currentDays != null,
-    minutes: a.minutes != null,
-    weeklyKm: a.weeklyKmUnknown || parseKm(a.weeklyKm) != null,
-    longestKm: a.longestKmUnknown || parseKm(a.longestKm) != null,
-    sessions: !!a.sessions,
-    availableDays: a.availableDays.length >= (a.sessions || 1),
-    longRunDay: !!a.longRunDay,
-    weeks: !!a.weeks,
-    startDate: validDate(a.startDate),
-    race: a.hasRace === 'no' || (a.hasRace === 'yes' && validDate(a.raceDate)),
-    reference: a.refConfirmed && !timeProblem(a),
-  };
-  const pending = questions().find((q) => !done[q.id]);
-  return pending ? pending.id : 'summary';
-}
-
+// La siguiente pantalla activa después de la actual (aunque la actual se
+// haya ocultado, como la cuenta recién creada).
 function next() {
-  const list = active();
-  const i = list.findIndex((s) => s.id === state.step);
-  const target = list[i + 1];
+  if (fixReturn && state.step !== 'summary' && done[state.step]?.()) {
+    const target = fixReturn;
+    fixReturn = null;
+    go(target);
+    return;
+  }
+  const from = SCREENS.findIndex((s) => s.id === state.step);
+  const target = SCREENS.slice(from + 1).find((s) => !s.when || s.when(state.answers));
   if (target) go(target.id);
 }
 
@@ -1283,6 +1566,8 @@ function go(id) {
   window.clearTimeout(advanceTimer);
   levelTapped = null;
   goingBack = false;
+  showEmail = false;
+  accountError = '';
   state.step = id;
   save();
   window.history.pushState({ step: id }, '', `#${id}`);
@@ -1292,13 +1577,18 @@ function go(id) {
 
 window.addEventListener('popstate', (event) => {
   window.clearTimeout(advanceTimer);
+  fixReturn = null;
   let id = event.state?.step || 'cover';
   // Volver no repite la animación de carga.
   if (id === 'loading') {
-    const list = active();
-    id = state.step === 'summary' ? list[list.findIndex((s) => s.id === 'loading') - 1].id : 'summary';
+    const list_ = active();
+    id = state.step === 'summary' ? list_[list_.findIndex((s) => s.id === 'loading') - 1].id : 'summary';
   }
-  if (!active().some((s) => s.id === id)) id = 'cover';
+  // Una pantalla que ya no aplica (la cuenta ya creada) se salta.
+  if (!active().some((s) => s.id === id)) {
+    if (SCREENS.some((s) => s.id === id)) { window.history.back(); return; }
+    id = 'cover';
+  }
   goingBack = true;
   state.step = id;
   save();
@@ -1322,14 +1612,14 @@ function paint(screen, view) {
   document.body.dataset.kind = screen.kind;
   document.body.dataset.step = screen.id;
 
-  const list = active();
+  const list_ = active();
   const qs = questions();
   const index = qs.findIndex((q) => q.id === screen.id);
-  const done = index >= 0 ? index + 1 : qs.filter((q) => list.indexOf(q) < list.indexOf(screen)).length;
-  const showProgress = screen.kind === 'question' || (screen.kind === 'value' && screen.id !== 'saved');
+  const doneCount = index >= 0 ? index + 1 : qs.filter((q) => list_.indexOf(q) < list_.indexOf(screen)).length;
+  const showProgress = screen.kind === 'question' || (screen.kind === 'value' && screen.id !== 'saved') || screen.id === 'account';
   progressEl.hidden = !showProgress;
-  progressEl.firstElementChild.style.width = `${Math.round((done / qs.length) * 100)}%`;
-  progressEl.setAttribute('aria-valuenow', String(done));
+  progressEl.firstElementChild.style.width = `${Math.round((doneCount / qs.length) * 100)}%`;
+  progressEl.setAttribute('aria-valuenow', String(doneCount));
   progressEl.setAttribute('aria-valuemax', String(qs.length));
   barTitle.hidden = index < 0;
   barTitle.textContent = index >= 0 ? `${index + 1} de ${qs.length}` : '';
@@ -1357,7 +1647,7 @@ state.step = 'cover';
 window.history.replaceState({ step: 'cover' }, '', window.location.search ? `${window.location.search}#cover` : '#cover');
 render();
 
-// Si ya guardó su plan antes, recupera el ID de su cuenta (para el pago web).
+// Si ya creó su cuenta antes, recupera su ID (para el pago web).
 if (state.account) {
   currentAccount().then((account) => {
     if (account) {
@@ -1367,6 +1657,6 @@ if (state.account) {
       state.account = null;
       save();
     }
-    if (['account', 'paywall'].includes(state.step)) render();
+    if (['save', 'paywall'].includes(state.step)) render();
   });
 }

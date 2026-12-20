@@ -4,14 +4,16 @@
 //   correo ni teléfono) y escribe un solo documento:
 //   plan_funnel_responses/{uid de la sesión}. Si avanza, el mismo documento
 //   se actualiza.
-// - Las reglas que lo permiten están en plan/firestore.plan-funnel.rules.proposed
-//   y hay que agregarlas a firebase/firestore.rules del repo kipzone-app.
-//   Mientras no estén publicadas, Firestore rechaza el envío y el embudo
-//   sigue funcionando igual: nada de esto bloquea al usuario.
+// - Formato v3: las respuestas van con el formato de la app
+//   (OnboardingPlanAnswers.toJson), así la app las usa tal cual para armar el
+//   plan cuando la persona contrata. Contrato y reglas en el repo kipzone-app:
+//   docs/onboarding/contrato_respuestas_plan_v3.md y firebase/firestore.rules
+//   (validFunnelDocV3). Si Firestore rechaza el envío, el embudo sigue
+//   funcionando igual: nada de esto bloquea al usuario.
 // - El SDK se carga recién con la primera respuesta, para que la portada
 //   abra rápido.
-// - «Guarda tu plan»: la sesión anónima se convierte en una cuenta de Google
-//   o de correo SIN cambiar de ID (linkWith…), así las respuestas quedan en
+// - Cuenta: la sesión anónima se convierte en una cuenta de Apple, Google
+//   o correo SIN cambiar de ID (linkWith…), así las respuestas quedan en
 //   su cuenta. Si esa cuenta ya existía en KipZone, se entra con ella y las
 //   respuestas se copian a su documento. El ID de la cuenta es el mismo que
 //   usa la app en RevenueCat (Purchases.logIn con el UID de Firebase).
@@ -59,37 +61,33 @@ function loadSdk() {
   return sdkPromise;
 }
 
-// Arma el documento solo con campos permitidos por las reglas. Las claves
-// siguen el orden de las 13 preguntas.
+// Arma el documento v3 solo con campos permitidos por las reglas. Las
+// respuestas van sin campos vacíos (null): la app los toma como «sin
+// responder».
+const ANSWER_KEYS = ['v', 'goal', 'experience', 'currentDays', 'minutesPerRun',
+  'referenceMeters', 'referenceSeconds', 'referenceUnknown', 'weeklySessions',
+  'availableDays', 'longRunDay', 'longRunAnswered', 'startDate', 'weeks',
+  'raceDay', 'withRace', 'goalSeconds', 'goalTimeAnswered', 'includeStrength',
+  'strengthLevel', 'strengthFocus', 'strengthMinutes', 'strengthPerWeek',
+  'strengthDays', 'gear', 'dumbbellUnits'];
+
 function toDocument(snapshot) {
-  const a = snapshot.answers;
   const answers = {};
-  const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
-  if (a.goal) answers.goal = a.goal; // 1
-  if (a.level) answers.level = a.level; // 2
-  if (Number.isInteger(a.currentDays)) answers.currentDays = a.currentDays; // 3
-  if (Number.isInteger(a.minutes)) answers.minutes = a.minutes; // 4
-  if (a.weeklyKmUnknown) answers.weeklyKmUnknown = true; // 5
-  else if (typeof snapshot.weeklyKm === 'number') answers.weeklyKm = snapshot.weeklyKm;
-  if (a.longestKmUnknown) answers.longestKmUnknown = true; // 6
-  else if (typeof snapshot.longestKm === 'number') answers.longestKm = snapshot.longestKm;
-  if (Number.isInteger(a.sessions)) answers.sessions = a.sessions; // 7
-  if (Array.isArray(a.availableDays) && a.availableDays.length) answers.availableDays = a.availableDays.slice(0, 7); // 8
-  if (Number.isInteger(a.longRunDay)) answers.longRunDay = a.longRunDay; // 9
-  if (Number.isInteger(a.weeks)) answers.weeks = a.weeks; // 10
-  if (isDate(a.startDate)) answers.startDate = a.startDate; // 11
-  if (a.hasRace) answers.hasRace = a.hasRace; // 12
-  if (a.hasRace === 'yes' && isDate(a.raceDate)) answers.raceDate = a.raceDate;
-  if (Number.isInteger(snapshot.refSeconds)) { // 13
-    answers.refMeters = a.refMeters;
-    answers.refSeconds = snapshot.refSeconds;
-    answers.refSuggested = !!a.refSuggested;
+  for (const key of ANSWER_KEYS) {
+    const value = snapshot.answers[key];
+    if (value === null || value === undefined) continue;
+    answers[key] = Array.isArray(value) ? value.slice() : value;
+  }
+  for (const key of ['availableDays', 'strengthDays']) {
+    if (answers[key]) answers[key] = [...new Set(answers[key])].sort((a, b) => a - b);
   }
   const doc = {
-    v: 2,
+    v: 3,
     answers,
-    lastStep: snapshot.step,
-    reachedPaywall: snapshot.reachedPaywall,
+    savedAt: snapshot.savedAt,
+    source: 'web',
+    lastStep: String(snapshot.step).slice(0, 20),
+    reachedPaywall: !!snapshot.reachedPaywall,
     platform: snapshot.platform,
   };
   if (snapshot.storeClick) doc.storeClick = snapshot.storeClick;
@@ -110,7 +108,14 @@ async function flush() {
       // La primera vez se crea con su fecha de inicio; si ya existía (volvió
       // otro día con la misma sesión), se actualiza sin tocar esa fecha.
       const existing = await fs.getDoc(ref).catch(() => null);
-      if (existing && existing.exists()) await fs.updateDoc(ref, data);
+      const saved = existing && existing.exists() ? existing.data() : null;
+      // Gana la copia respondida más tarde: si la cuenta ya tiene respuestas
+      // más nuevas (de la app), no se pisan con unas más antiguas de la web.
+      if (saved && saved.v === 3 && typeof saved.savedAt === 'string' && saved.savedAt > data.savedAt) {
+        createdFor = uid;
+        return;
+      }
+      if (saved) await fs.updateDoc(ref, data);
       else await fs.setDoc(ref, { ...data, createdAt: fs.serverTimestamp() });
       createdFor = uid;
     } else {
@@ -140,7 +145,8 @@ export function sendAnswers(snapshot, { now = false } = {}) {
 
 function accountOf(user) {
   if (!user || user.isAnonymous) return null;
-  const provider = user.providerData.some((p) => p.providerId === 'google.com') ? 'google' : 'password';
+  const has = (id) => user.providerData.some((p) => p.providerId === id);
+  const provider = has('apple.com') ? 'apple' : has('google.com') ? 'google' : 'password';
   return { uid: user.uid, email: user.email || '', provider };
 }
 
@@ -154,22 +160,35 @@ export async function currentAccount() {
   }
 }
 
-// method: 'google' | 'email'. Devuelve { uid, email, provider, existing }.
+// method: 'apple' | 'google' | 'email'. Devuelve { uid, email, provider, existing }.
 // Los errores llevan .code de Firebase para mostrar un mensaje claro.
 export async function createAccount({ method, email, password }) {
   const { auth, authSdk } = await loadSdk();
   const user = auth.currentUser;
   let existing = false;
-  if (method === 'google') {
-    const provider = new authSdk.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
+  if (method === 'google' || method === 'apple') {
+    let provider;
+    let fromError;
+    if (method === 'google') {
+      provider = new authSdk.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      fromError = (error) => authSdk.GoogleAuthProvider.credentialFromError(error);
+    } else {
+      // «Iniciar sesión con Apple»: el mismo proveedor que usa la app en iPhone.
+      provider = new authSdk.OAuthProvider('apple.com');
+      provider.addScope('email');
+      provider.addScope('name');
+      provider.setCustomParameters({ locale: 'es' });
+      fromError = (error) => authSdk.OAuthProvider.credentialFromError(error);
+    }
     try {
       if (user && user.isAnonymous) await authSdk.linkWithPopup(user, provider);
       else await authSdk.signInWithPopup(auth, provider);
     } catch (error) {
       if (error.code !== 'auth/credential-already-in-use') throw error;
-      // Ya tiene cuenta de KipZone con ese Google: se entra con ella.
-      const credential = authSdk.GoogleAuthProvider.credentialFromError(error);
+      // Ya tiene cuenta de KipZone con ese Google o Apple: se entra con ella.
+      const credential = fromError(error);
+      if (!credential) throw error;
       await authSdk.signInWithCredential(auth, credential);
       existing = true;
     }
