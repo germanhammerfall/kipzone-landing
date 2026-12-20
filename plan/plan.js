@@ -163,9 +163,14 @@ function forget() {
 }
 
 // Eventos para medir el embudo (Google Tag Manager u otro). Sin respuestas.
+// Eventos del embudo a Google Analytics (gtag en index.html). Si un
+// bloqueador lo impide, la encuesta sigue igual.
 function track(event, detail = {}) {
-  window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({ event, embudo: 'kipzone_pro', ...detail });
+  try {
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', event, { sitio: window.location.hostname, ...detail });
+    }
+  } catch (_) { /* la medición nunca rompe la encuesta */ }
 }
 
 // =====================================================================
