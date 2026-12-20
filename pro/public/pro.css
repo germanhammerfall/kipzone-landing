@@ -1,0 +1,118 @@
+/* Portada de pro.kipzone.run: KipZone Pro, la suscripción del plan de entrenamiento. */
+:root {
+  color-scheme: dark;
+  --bg: #0d0e0b;
+  --bg-alt: #15170f;
+  --card: #1b1e15;
+  --line: #2d3124;
+  --text: #f4f5ee;
+  --muted: #b9bcae;
+  --lime: #d8ff1f;
+  --gold: #f4bd46;
+  font: 1rem/1.6 "DM Sans", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; }
+p, figure { margin: 0; }
+h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -.02em; line-height: 1.08; }
+h1 { font-size: clamp(2.5rem, 6vw, 4.2rem); }
+h1 span { color: var(--lime); }
+h2 { font-size: clamp(1.9rem, 4vw, 2.8rem); }
+h3 { font-size: 1.2rem; }
+.icon-symbols { display: none; }
+.wrap { width: min(100% - 2.5rem, 72rem); margin-inline: auto; }
+.skip-link { position: absolute; top: .75rem; left: .75rem; transform: translateY(-200%); padding: .5rem .8rem; background: var(--lime); color: #111; z-index: 5; }
+.skip-link:focus { transform: none; }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--lime); outline-offset: 4px; }
+
+.site-header { border-bottom: 1px solid var(--line); background: #090a08; }
+.topbar { display: flex; align-items: center; gap: 1rem; min-height: 72px; }
+.brand { display: flex; align-items: center; gap: .5rem; text-decoration: none; }
+.brand img { width: clamp(110px, 22vw, 160px); }
+.brand-pro { padding: .1rem .5rem; border-radius: 6px; background: var(--lime); color: #111; font-weight: 800; font-size: .85rem; }
+.topnav { display: none; margin-left: auto; gap: 1.4rem; }
+.topnav a { font-size: .92rem; font-weight: 600; text-decoration: none; color: var(--muted); }
+.topnav a:hover { color: var(--lime); }
+
+.button { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 50px; padding: .7rem 1.5rem; border-radius: 999px; font-weight: 800; text-decoration: none; transition: transform .15s ease; }
+.button:hover { transform: translateY(-1px); }
+.button.primary { background: var(--lime); color: #111508; }
+.button.ghost { border: 1px solid #5a5e4f; color: var(--text); }
+.button.store { border: 1px solid #5a5e4f; padding-inline: 1.1rem; }
+.button.store svg { width: 24px; height: 24px; fill: currentColor; }
+.button.store small, .button.store b { display: block; line-height: 1.15; }
+.button.store small { font-size: .66rem; font-weight: 700; color: var(--muted); }
+
+.kicker { color: var(--lime); font-size: .82rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .8rem; }
+.lead { margin-top: 1.2rem; font-size: 1.12rem; color: var(--muted); max-width: 34rem; }
+.fine { margin-top: .9rem; font-size: .88rem; color: var(--muted); }
+.fine a { color: var(--text); }
+.cta-row { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.8rem; }
+
+.hero { padding-block: 3.5rem 4rem; background: radial-gradient(ellipse at 80% 20%, rgba(216, 255, 31, .12), transparent 55%); }
+.hero-layout { display: grid; gap: 3rem; align-items: center; }
+.hero-phones { position: relative; display: flex; justify-content: center; min-height: 520px; }
+.phone { width: 250px; border: 9px solid #24271d; border-radius: 34px; overflow: hidden; background: #000; box-shadow: 0 30px 60px rgba(0, 0, 0, .55); }
+.phone img { width: 100%; }
+.hero-phones .phone-back { position: absolute; transform: translateX(-38%) rotate(-5deg) scale(.9); opacity: .75; }
+.hero-phones .phone-front { position: relative; transform: translateX(28%) rotate(3deg); }
+
+.section { padding-block: 4.5rem; }
+.section.alt { background: var(--bg-alt); border-block: 1px solid var(--line); }
+.steps { list-style: none; margin: 2.2rem 0 0; padding: 0; display: grid; gap: 1.2rem; }
+.steps li { padding: 1.6rem; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.steps h3 { margin-top: .9rem; }
+.steps p { margin-top: .5rem; color: var(--muted); }
+.step-n { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--lime); color: #111; font-weight: 800; }
+
+.includes-layout { display: grid; gap: 3rem; align-items: center; }
+.features { list-style: none; margin: 1.8rem 0 0; padding: 0; display: grid; gap: 1rem; }
+.features li { padding-left: 1.6rem; position: relative; color: var(--muted); }
+.features li::before { content: ""; position: absolute; left: 0; top: .55rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--lime); }
+.features b { color: var(--text); }
+.includes-phones { display: flex; gap: 1.2rem; justify-content: center; }
+.includes-phones .phone { width: min(46%, 230px); }
+
+.price-box { display: grid; gap: 1.6rem; justify-items: start; }
+.price-box > div > p { margin-top: .6rem; color: var(--muted); }
+.price-cards { display: flex; flex-wrap: wrap; gap: 1rem; }
+.price-card { position: relative; display: grid; gap: .2rem; min-width: 210px; padding: 1.4rem 1.6rem; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.price-card.best { border-color: var(--lime); }
+.price-card strong { font-size: 1.8rem; }
+.price-card small { color: var(--muted); }
+.price-card .tag { position: absolute; top: -.75rem; left: 1.2rem; padding: .1rem .6rem; border-radius: 999px; background: var(--gold); color: #111; font-size: .72rem; font-weight: 800; }
+
+.faq { max-width: 46rem; }
+.faq h2 { margin-bottom: 1.6rem; }
+.faq details { border-bottom: 1px solid var(--line); padding-block: 1rem; }
+.faq summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; }
+.faq details p { margin-top: .6rem; color: var(--muted); }
+
+.closing { padding-block: 4rem; text-align: center; }
+.closing-layout { display: grid; justify-items: center; gap: 1.4rem; }
+.store-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; }
+
+.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem 1.5rem; padding-block: 1.6rem; border-top: 1px solid var(--line); color: var(--muted); }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.site-footer a { font-size: .88rem; font-weight: 600; text-decoration: none; }
+.site-footer a:hover { color: var(--lime); }
+
+@media (min-width: 860px) {
+  .topnav { display: flex; }
+  .hero-layout { grid-template-columns: 1.1fr .9fr; }
+  .steps { grid-template-columns: repeat(3, 1fr); }
+  .includes-layout { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 520px) {
+  .hero-phones { min-height: 430px; }
+  .phone { width: 200px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .button { transition: none; }
+}

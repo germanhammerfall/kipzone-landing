@@ -4,218 +4,159 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0c0a">
-  <meta name="description" content="KipZone es una app para correr: captura territorios en tu ciudad y, con KipZone Pro, entrena con un plan inspirado en el método noruego.">
-  <title>KipZone Street Run | Conquista tu ciudad corriendo</title>
+  <meta name="description" content="KipZone Pro es la suscripción de la app KipZone que arma tu plan de running personalizado según tu nivel, tu meta y tus días disponibles.">
+  <title>KipZone Pro | Tu plan de running personalizado</title>
   <link rel="canonical" href="https://pro.kipzone.run/">
-  <meta property="og:title" content="KipZone Street Run | Conquista tu ciudad corriendo">
-  <meta property="og:description" content="Captura territorio. Defiende tu zona. Entrena como los noruegos.">
-  <meta property="og:image" content="https://pro.kipzone.run/assets/street-run-collage.webp?v=2">
+  <meta property="og:title" content="KipZone Pro | Tu plan de running personalizado">
+  <meta property="og:description" content="Responde unas preguntas y la app arma tu plan para 5K, 10K, media maratón o maratón.">
+  <meta property="og:image" content="https://pro.kipzone.run/assets/beneficios/plan.webp">
   <link rel="icon" href="/favicon.ico?v=20260902-3" sizes="any">
   <link rel="apple-touch-icon" href="/favicon.png?v=20260902-3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&amp;family=DM+Sans:wght@400..800&display=swap">
-  <link rel="stylesheet" href="style.css?v=street-run-12">
-  <script src="script.js?v=street-run-9" defer></script>
-  <link rel="stylesheet" href="beneficios.css?v=1">
-  <script src="beneficios.js?v=1" defer></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&display=swap">
+  <link rel="stylesheet" href="pro.css?v=1">
 </head>
 <body>
   <svg class="icon-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="apple" viewBox="0 0 24 24"><path d="M16.6 2c.12 1.2-.4 2.4-1.13 3.25-.8.9-2.1 1.6-3.3 1.5-.16-1.17.45-2.4 1.18-3.18C14.17 2.66 15.52 2.05 16.6 2ZM20.5 17.3c-.48 1.06-.7 1.53-1.32 2.47-.87 1.31-2.1 2.95-3.6 2.98-1.34.02-1.7-.87-3.53-.86-1.83.01-2.22.88-3.56.86-1.5-.03-2.68-1.51-3.55-2.83C2.5 16.23 2 11.46 3.51 9.12c1.08-1.67 2.78-2.65 4.37-2.65 1.62 0 2.64.9 3.98.9 1.3 0 2.1-.91 3.96-.91 1.41 0 2.9.76 3.96 2.07-3.48 1.9-2.92 6.88.72 8.77Z"/></symbol>
-    <defs>
-      <linearGradient id="instagram-gradient" x1="0" y1="1" x2="1" y2="0">
-        <stop offset="0" stop-color="#ffc34b"/>
-        <stop offset=".43" stop-color="#ef235b"/>
-        <stop offset=".72" stop-color="#d710af"/>
-        <stop offset="1" stop-color="#6718e9"/>
-      </linearGradient>
-    </defs>
-    <symbol id="instagram" viewBox="0 0 24 24">
-      <rect width="24" height="24" rx="6" fill="url(#instagram-gradient)"/>
-      <rect x="5.1" y="5.1" width="13.8" height="13.8" rx="4" fill="none" stroke="#fff" stroke-width="1.75"/>
-      <circle cx="12" cy="12" r="3.25" fill="none" stroke="#fff" stroke-width="1.75"/>
-      <circle cx="16.45" cy="7.75" r="1" fill="#fff"/>
-    </symbol>
     <symbol id="android" viewBox="0 0 24 24"><path d="M6.5 8.5h11A4 4 0 0 0 16 5.38l1.23-2.13-.87-.5-1.25 2.16a7 7 0 0 0-6.22 0L7.64 2.75l-.87.5L8 5.38A4 4 0 0 0 6.5 8.5Zm2.75-2a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5Zm5.5 0a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5ZM6.5 10v8a1 1 0 0 0 1 1H8v2a1 1 0 0 0 2 0v-2h4v2a1 1 0 0 0 2 0v-2h.5a1 1 0 0 0 1-1v-8h-11ZM4 10a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0-1-1Zm16 0a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0-1-1Z"/></symbol>
   </svg>
   <a class="skip-link" href="#contenido">Ir al contenido</a>
+
   <header class="site-header">
     <div class="wrap topbar">
-      <a class="brand" href="#inicio" aria-label="KipZone, inicio">
+      <a class="brand" href="/" aria-label="KipZone Pro, inicio">
         <img src="assets/kipzone-wordmark.svg" width="766" height="192" alt="KipZone">
+        <span class="brand-pro">Pro</span>
       </a>
-      <nav class="section-nav" aria-label="Secciones">
-        <a class="nav-section" href="#captura">Territorios</a>
-        <a class="nav-section" href="#entrena">Entrenamiento</a>
-        <a class="nav-section" href="/precios/">Precios</a>
+      <nav class="topnav" aria-label="Secciones">
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#incluye">Qué incluye</a>
+        <a href="/precios/">Precios</a>
+        <a href="#preguntas">Preguntas</a>
       </nav>
     </div>
   </header>
 
   <main id="contenido">
-    <section class="hero" id="inicio" data-scroll-scene aria-labelledby="hero-title">
-      <video class="hero-map" data-hero-map data-src="assets/hero-map.mp4"
-        muted loop playsinline preload="none" aria-hidden="true"></video>
-      <button class="map-toggle" type="button" data-map-toggle hidden>Pausar mapa</button>
+    <section class="hero" aria-labelledby="hero-title">
       <div class="wrap hero-layout">
         <div class="hero-copy">
-          <h1 id="hero-title">Conquista<br> tu ciudad<br> <em>corriendo.</em></h1>
-          <div class="store-links">
-            <a class="button primary" href="https://apps.apple.com/app/id6805294126" aria-label="Descargar KipZone en iOS, App Store">
-              <svg class="store-icon" aria-hidden="true"><use href="#apple"/></svg><span><small>Descargar en</small><b>App Store</b></span>
-            </a>
-            <a class="button secondary" href="https://play.google.com/store/apps/details?id=com.revive.redsocial" aria-label="Descargar KipZone en Android, Google Play">
-              <svg class="store-icon" aria-hidden="true"><use href="#android"/></svg><span><small>Descargar en</small><b>Google Play</b></span>
-            </a>
+          <p class="kicker">App de running · iOS y Android</p>
+          <h1 id="hero-title">Tu plan de running, <span>hecho para ti.</span></h1>
+          <p class="lead">Responde unas preguntas y la app KipZone arma tu plan de entrenamiento según tu nivel, tu meta y los días que puedes correr. Lo sigues desde tu teléfono y tu reloj.</p>
+          <div class="cta-row">
+            <a class="button primary" href="/plan/">Crear mi plan</a>
+            <a class="button ghost" href="/precios/">Ver precios</a>
           </div>
-          <p>Captura territorio. Defiende tu zona. Entrena como los noruegos.</p>
+          <p class="fine">KipZone Pro desde CLP 4.990 al mes. Cancela cuando quieras.</p>
         </div>
-        <div class="hero-art">
-          <img class="collage" src="assets/street-run-collage.webp?v=2" width="620" height="930" alt="Póster KipZone Street Run">
-          <figure class="iphone hero-phone">
-            <span class="side-controls" aria-hidden="true"></span>
-            <div class="iphone-screen">
-              <img src="assets/street-run-jugar.webp?v=2" width="760" height="1468" fetchpriority="high"
-                alt="Pantalla Jugar de KipZone con territorios verdes en el mapa y el botón Correr">
-              <span class="island" aria-hidden="true"></span>
-              <span class="home-indicator" aria-hidden="true"></span>
-            </div>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <section class="capture" id="captura" aria-labelledby="capture-title">
-      <div class="capture-story" data-territory>
-        <div class="wrap capture-layout">
-          <div class="capture-copy">
-            <h2 id="capture-title">La calle es tuya.<br> <em>Hasta que alguien te la gane.</em></h2>
-            <p>Cierra un circuito y la zona queda pintada con tus colores. Si otro corredor captura parte de tu zona, se la queda. Vuelve a correr y recupérala.</p>
-            <ol class="route-steps" aria-label="Cómo capturar">
-              <li>Corre</li>
-              <li>Cierra la ruta</li>
-              <li>La zona es tuya</li>
-            </ol>
-          </div>
-          <figure class="territory-visual">
-            <div class="iphone territory-phone">
-              <span class="side-controls" aria-hidden="true"></span>
-              <div class="iphone-screen">
-                <img src="/assets/territory-frames-360/frame-052.webp" width="360" height="640"
-                  alt="Circuito cerrado con la zona conquistada pintada en verde">
-                <canvas width="360" height="640" aria-hidden="true" hidden></canvas>
-                <span class="island" aria-hidden="true"></span>
-                <span class="home-indicator" aria-hidden="true"></span>
-              </div>
-            </div>
-            <figcaption class="territory-progress">
-              <span aria-hidden="true"></span>
-              Desliza para conquistar
-            </figcaption>
-          </figure>
-        </div>
-      </div>
-      <div class="wrap capture-extras">
-        <div class="mission">
-          <h3>Sube de grado.</h3>
-          <p>Cumple misiones, gana Respeto y sube de Recién llegado a Runner de la calle, hasta convertirte en Dueño de la ciudad.</p>
-        </div>
-        <p><strong>Gratis:</strong> captura territorio en toda la ciudad. <strong>Con Pro:</strong> compite en las arenas.</p>
-      </div>
-    </section>
-
-    <section class="section training" id="entrena" aria-labelledby="training-title">
-      <div class="wrap training-layout">
-        <div class="training-copy">
-          <p class="pro-label">KipZone Pro</p>
-          <h2 id="training-title">El secreto del método noruego, <em>en tu teléfono.</em></h2>
-          <p class="training-promise">Ve por tu récord personal.</p>
-          <p>La app arma tu plan de entrenamiento, inspirado en el método noruego y adaptado a tu nivel y a tu meta, ya sea correr tus 5K más rápidos o preparar tu primer 10K.</p>
-        </div>
-        <div class="training-trial">
-          <a class="button training-cta" href="/plan/" aria-describedby="training-trial-note">Crear mi plan</a>
-          <p class="training-trial-note" id="training-trial-note">Desde CLP 4.990 al mes. <a href="/precios/">Ver precios</a>. Cancela cuando quieras.</p>
-        </div>
-        <figure class="training-visual">
-          <img class="training-banner" src="assets/metodo-noruego-kipzone.webp" width="1600" height="900" loading="lazy" decoding="async" alt="Cuatro iPhone con el plan de entrenamiento de KipZone y un Apple Watch con el logo KZ">
+        <figure class="hero-phones" aria-label="Capturas de la app KipZone">
+          <div class="phone phone-back"><img src="assets/app/mi-objetivo.webp" width="540" height="1144" alt="Pantalla Mi objetivo: preparar media maratón en 16 semanas, 3 días por semana, fuerza 2 veces por semana"></div>
+          <div class="phone phone-front"><img src="assets/app/resumen.webp" width="540" height="1144" fetchpriority="high" alt="Resumen del plan: 12 semanas, 3 días de carrera y 1 sesión de fuerza por semana, fondo los domingos"></div>
         </figure>
-        <a class="button training-cta" href="/plan/">Quiero mejorar mi marca</a>
       </div>
     </section>
 
-    <section class="kipzone-benefits" id="beneficios-pro" aria-labelledby="benefits-title" data-benefits>
+    <section class="section" id="como-funciona" aria-labelledby="steps-title">
       <div class="wrap">
-        <p class="benefits-kicker">KipZone Pro</p>
-        <h2 id="benefits-title">¿Por qué <em>KipZone?</em></h2>
-        <div class="benefits-layout">
-          <div class="benefits-media">
-            <figure class="benefits-figure">
-              <img src="assets/beneficios/plan.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Celular con un plan KipZone y una sesión de doble umbral">
-            </figure>
-            <figure class="benefits-figure" hidden>
-              <img src="assets/beneficios/relojes.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Un reloj Garmin y un Apple Watch para correr">
-            </figure>
-            <figure class="benefits-figure" hidden>
-              <img src="assets/beneficios/arena.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Vista aérea de una arena urbana delimitada en verde">
-            </figure>
-            <figure class="benefits-figure" hidden>
-              <img src="assets/beneficios/social-run.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Grupo de amigos corriendo juntos en un parque">
-            </figure>
-          </div>
-          <div class="benefits-content">
-            <ol class="benefits-list" aria-label="Beneficios de KipZone Pro">
-              <li>
-                <h3><button type="button" class="benefits-option" aria-pressed="true" disabled>Planes de carrera personalizados solo para ti</button></h3>
-                <div class="benefits-track" aria-hidden="true"><span></span></div>
-                <p>Entrena con un plan inspirado en el método noruego de doble umbral, ajustado a tu nivel, tu objetivo y los días que puedes correr.</p>
-              </li>
-              <li>
-                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Sincroniza con Garmin o Apple Watch</button></h3>
-                <div class="benefits-track" aria-hidden="true"><span></span></div>
-                <p>Conecta tu reloj compatible y reúne tus corridas en KipZone.</p>
-              </li>
-              <li>
-                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Deja de perder tu territorio.</button></h3>
-                <div class="benefits-track" aria-hidden="true"><span></span></div>
-                <p>Corre en las pistas y parques más populares de tu ciudad. Cada vuelta suma en el ranking mensual. El territorio es de quien acumule más vueltas.</p>
-              </li>
-              <li>
-                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Organiza Social Runs recurrentes</button></h3>
-                <div class="benefits-track" aria-hidden="true"><span></span></div>
-                <p>Elige los días y la hora y deja programadas tus corridas con amigos. Los territorios que conquisten juntos quedan protegidos durante 72 horas.</p>
-              </li>
-            </ol>
-            <button type="button" class="benefits-playback" hidden>Pausar rotación</button>
-          </div>
-        </div>
+        <h2 id="steps-title">Cómo funciona</h2>
+        <ol class="steps">
+          <li>
+            <span class="step-n">1</span>
+            <h3>Responde unas preguntas</h3>
+            <p>Tu distancia (5K, 10K, media maratón o maratón), tu nivel, cuánto corres hoy, tus días libres y la fecha de tu carrera. Toma unos 2 minutos.</p>
+          </li>
+          <li>
+            <span class="step-n">2</span>
+            <h3>La app arma tu plan</h3>
+            <p>KipZone calcula las semanas, los días y cada sesión con sus ritmos, inspirado en el método noruego: mucho trote suave y umbral a la intensidad justa.</p>
+          </li>
+          <li>
+            <span class="step-n">3</span>
+            <h3>Entrena con tu teléfono y tu reloj</h3>
+            <p>Cada día ves qué te toca. Las sesiones se envían a Garmin y Apple Watch, y tus corridas vuelven a la app para ajustar tu progreso.</p>
+          </li>
+        </ol>
       </div>
     </section>
 
-    <section class="section social" id="conecta" aria-labelledby="social-title">
-      <div class="wrap">
-        <div class="social-copy">
-          <h2 id="social-title">Corre en <em>tribu.</em></h2>
-          <p>Organiza un Social Run: la ruta del grupo puede conquistar territorio y la zona queda protegida durante 72 horas.</p>
-          <div class="social-actions">
-            <a class="button secondary" href="https://www.instagram.com/kipzone.run/" aria-label="KipZone en Instagram">
-              <svg class="instagram-icon" aria-hidden="true"><use href="#instagram"/></svg>
-              Instagram
-            </a>
-          </div>
+    <section class="section alt" id="incluye" aria-labelledby="pro-title">
+      <div class="wrap includes-layout">
+        <div class="includes-copy">
+          <p class="kicker">KipZone Pro</p>
+          <h2 id="pro-title">Todo lo que necesitas para tu próxima meta</h2>
+          <ul class="features">
+            <li><b>Plan personalizado.</b> Adaptado a tu nivel, a tu meta y a 3, 4, 5 o 6 días por semana.</li>
+            <li><b>Sesiones con ritmos claros.</b> Trote suave, umbral y fondo, con el ritmo de cada parte.</li>
+            <li><b>Garmin y Apple Watch.</b> Tus sesiones llegan al reloj y tus corridas se registran solas.</li>
+            <li><b>Fuerza opcional.</b> Una o dos sesiones por semana para corredores, con videos de cada ejercicio.</li>
+            <li><b>Tu progreso.</b> Volumen semanal, constancia y tiempos, semana a semana.</li>
+            <li><b>Cambia tu plan cuando quieras.</b> Otra meta, otros días u otra fecha de carrera.</li>
+          </ul>
         </div>
+        <figure class="includes-phones" aria-label="Más capturas de la app KipZone">
+          <div class="phone"><img src="assets/app/preguntas.webp" width="540" height="1144" loading="lazy" alt="Pregunta del plan: cómo describes tu nivel, con tres opciones"></div>
+          <div class="phone"><img src="assets/app/hoy.webp" width="540" height="1144" loading="lazy" alt="Pantalla Hoy: sesiones enviadas a Garmin Connect y la próxima salida larga de 65 minutos"></div>
+        </figure>
       </div>
     </section>
 
-    <section class="closing" id="descargar" aria-labelledby="download-title">
+    <section class="section" id="precio" aria-labelledby="price-title">
+      <div class="wrap price-box">
+        <div>
+          <h2 id="price-title">Precio simple</h2>
+          <p>La app KipZone se descarga gratis. KipZone Pro desbloquea tu plan de entrenamiento.</p>
+        </div>
+        <div class="price-cards">
+          <div class="price-card best"><span class="tag">Recomendado</span><b>Anual</b><strong>CLP 29.990</strong><small>al año · en Chile</small></div>
+          <div class="price-card"><b>Mensual</b><strong>CLP 4.990</strong><small>al mes · en Chile</small></div>
+        </div>
+        <p class="fine">Precios para otros países en <a href="/precios/">Precios</a>. En esta web el cobro lo realiza nuestro revendedor Paddle.com. Reembolso completo dentro de 14 días: <a href="/reembolsos/">ver política</a>.</p>
+        <a class="button primary" href="/plan/">Crear mi plan</a>
+      </div>
+    </section>
+
+    <section class="section alt" id="preguntas" aria-labelledby="faq-title">
+      <div class="wrap faq">
+        <h2 id="faq-title">Preguntas frecuentes</h2>
+        <details>
+          <summary>¿Dónde uso mi plan?</summary>
+          <p>En la app KipZone para iPhone o Android. Descárgala y entra con la misma cuenta con la que creaste tu plan en esta web.</p>
+        </details>
+        <details>
+          <summary>¿Sirve si estoy empezando?</summary>
+          <p>Sí. Eliges tu nivel y cuánto corres hoy, y el plan parte desde ahí. Si todavía no corres, empieza con sesiones cortas.</p>
+        </details>
+        <details>
+          <summary>¿Necesito un reloj?</summary>
+          <p>No. Puedes entrenar solo con el teléfono. Si tienes Garmin o Apple Watch, las sesiones llegan al reloj.</p>
+        </details>
+        <details>
+          <summary>¿Cómo cancelo?</summary>
+          <p>Cuando quieras, desde el enlace del recibo de Paddle o escribiéndonos. Mantienes KipZone Pro hasta el final del período pagado. Detalles en <a href="/suscripcion-web/">Suscripción web</a>.</p>
+        </details>
+        <details>
+          <summary>¿Puedo pedir reembolso?</summary>
+          <p>Sí, el reembolso es completo si lo pides dentro de 14 días desde el pago. Ver <a href="/reembolsos/">Reembolsos</a>.</p>
+        </details>
+        <details>
+          <summary>¿Reemplaza a un médico?</summary>
+          <p>No. El plan es orientativo. Si tienes una lesión o una condición de salud, consulta a un profesional antes de entrenar.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="closing" aria-labelledby="download-title">
       <div class="wrap closing-layout">
         <h2 id="download-title">Descarga KipZone</h2>
         <div class="store-links">
-          <a class="button primary" href="https://apps.apple.com/app/id6805294126" aria-label="Descargar KipZone en iOS, App Store">
-            <svg class="store-icon" aria-hidden="true"><use href="#apple"/></svg><span><small>Descargar en</small><b>App Store</b></span>
+          <a class="button store" href="https://apps.apple.com/app/id6805294126" aria-label="Descargar KipZone en iOS, App Store">
+            <svg aria-hidden="true"><use href="#apple"/></svg><span><small>Descargar en</small><b>App Store</b></span>
           </a>
-          <a class="button secondary" href="https://play.google.com/store/apps/details?id=com.revive.redsocial" aria-label="Descargar KipZone en Android, Google Play">
-            <svg class="store-icon" aria-hidden="true"><use href="#android"/></svg><span><small>Descargar en</small><b>Google Play</b></span>
+          <a class="button store" href="https://play.google.com/store/apps/details?id=com.revive.redsocial" aria-label="Descargar KipZone en Android, Google Play">
+            <svg aria-hidden="true"><use href="#android"/></svg><span><small>Descargar en</small><b>Google Play</b></span>
           </a>
         </div>
       </div>
@@ -223,19 +164,15 @@
   </main>
 
   <footer class="wrap site-footer">
-    <small>KipZone · Hecha en Chile</small>
+    <small>KipZone Pro · Germán Neftalí Carrasco Martínez · Chile</small>
     <nav aria-label="Pie de página">
-      <a href="/">Inicio</a>
       <a href="/precios/">Precios</a>
       <a href="/suscripcion-web/">Suscripción web</a>
-      <a href="/privacy/">Privacidad</a>
       <a href="/terms/">Términos</a>
+      <a href="/privacy/">Privacidad</a>
       <a href="/reembolsos/">Reembolsos</a>
       <a href="/delete-account/">Eliminar cuenta</a>
       <a href="mailto:gcarrasco80@gmail.com">Contacto</a>
-      <a class="footer-instagram" href="https://www.instagram.com/kipzone.run/" aria-label="KipZone en Instagram">
-        <svg class="instagram-icon" aria-hidden="true"><use href="#instagram"/></svg>
-      </a>
     </nav>
   </footer>
 </body>
