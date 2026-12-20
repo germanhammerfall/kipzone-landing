@@ -116,3 +116,85 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--lime); outline
   html { scroll-behavior: auto; }
   .button { transition: none; }
 }
+
+/* Secciones de venta copiadas de kipzone.run: «El secreto del método noruego»
+   y «¿Por qué KipZone?» (esta última con beneficios.css y beneficios.js). */
+:root {
+  --display: "Barlow Condensed", Impact, "Arial Narrow", sans-serif;
+  --white: #f6f6ef;
+  --muted: #e0d8c9;
+}
+.training {
+  border-block: 2px solid #735329;
+  background-color: #302014;
+  background-image: radial-gradient(ellipse at 87% 20%, #624020, transparent 68%);
+}
+.training-layout { width: calc(100% - 2 * clamp(1.25rem, 4vw, 4rem)); text-align: center; }
+.training h2 {
+  font: italic 900 clamp(2.55rem, 6.1vw, 5.25rem)/.9 var(--display);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .07em #090a06;
+  text-shadow: .055em .075em 0 #080905;
+}
+.training em { color: var(--gold); font-style: inherit; }
+.pro-label {
+  display: inline-block;
+  margin: 0 0 .9rem;
+  padding: .28rem .7rem .37rem;
+  transform: rotate(-3deg);
+  border: 2px solid #080806;
+  border-radius: 3px;
+  background: var(--gold);
+  box-shadow: 3px 4px 0 #000;
+  color: #171006;
+  font: italic 900 1.2rem/1 var(--display);
+  text-transform: uppercase;
+}
+.training .training-promise { margin-top: 1rem; color: var(--gold); font-size: 1.25rem; font-weight: 800; }
+.training-copy > p:last-child { margin-top: 1rem; color: var(--muted); }
+.training-trial { margin-top: 1.5rem; }
+.training-cta { border: 1px solid var(--gold); background-color: var(--gold); color: #171006; }
+.training-cta:hover { background-color: #ffe5a0; }
+.training-layout > .training-cta { margin-top: 1.35rem; }
+.training .training-trial-note { margin: .45rem auto 0; color: #f3e2cd; font-size: .9rem; }
+.training-visual { margin-top: clamp(1.15rem, 2vw, 1.75rem); min-width: 0; }
+.training-banner { width: 100%; border: 2px solid #86632d; border-radius: 9px; box-shadow: 6px 6px 0 #0b0906; }
+.kipzone-benefits h2 { letter-spacing: 0; }
+.kipzone-benefits em { font-style: inherit; }
+
+/* Botón principal: «Comenzar prueba gratuita» (abre la encuesta /plan/).
+   Tamaño normal, estilo Apple/Runna: destaca por el color, no por el porte. */
+.cta-trial {
+  border: 0;
+  background: var(--gold);
+  color: #171006;
+  font-weight: 700;
+}
+.cta-trial:hover { background: #ffd47a; transform: none; }
+.cta-xl { min-height: 48px; padding: .7rem 1.5rem; font-size: 1rem; }
+.cta-arrow { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cta-block { display: grid; justify-items: start; gap: .5rem; margin-top: 1.8rem; }
+.cta-note { color: var(--muted); font-size: .9rem; }
+.cta-note b { color: var(--gold); font-weight: 700; }
+.cta-link { color: var(--muted); font-size: .88rem; font-weight: 600; }
+.training-trial { display: grid; justify-items: center; }
+.cta-header { display: none; min-height: 36px; padding: .4rem 1rem; font-size: .88rem; }
+.cta-sticky {
+  position: fixed; z-index: 10; left: 1rem; right: 1rem; bottom: max(.9rem, env(safe-area-inset-bottom));
+  min-height: 48px; font-size: 1rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
+  transform: translateY(160%); transition: transform .25s ease;
+}
+.cta-sticky.is-visible { transform: none; }
+@media (min-width: 860px) {
+  .cta-header { display: inline-flex; margin-left: .4rem; }
+  .cta-sticky { display: none; }
+}
+@media (max-width: 859px) {
+  .site-footer { padding-bottom: 5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta-sticky { transition: none; }
+}

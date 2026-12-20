@@ -14,8 +14,11 @@
   <link rel="apple-touch-icon" href="/favicon.png?v=20260902-3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&display=swap">
-  <link rel="stylesheet" href="pro.css?v=1">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&amp;family=DM+Sans:wght@400..800&display=swap">
+  <link rel="stylesheet" href="pro.css?v=5">
+  <link rel="stylesheet" href="beneficios.css?v=1">
+  <script src="beneficios.js?v=1" defer></script>
+  <script src="pro.js?v=2" defer></script>
 </head>
 <body>
   <svg class="icon-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -32,10 +35,11 @@
       </a>
       <nav class="topnav" aria-label="Secciones">
         <a href="#como-funciona">Cómo funciona</a>
-        <a href="#incluye">Qué incluye</a>
+        <a href="#entrena">Método noruego</a>
         <a href="/precios/">Precios</a>
         <a href="#preguntas">Preguntas</a>
       </nav>
+      <a class="button cta-trial cta-header" href="/plan/">Prueba gratis</a>
     </div>
   </header>
 
@@ -46,16 +50,83 @@
           <p class="kicker">App de running · iOS y Android</p>
           <h1 id="hero-title">Tu plan de running, <span>hecho para ti.</span></h1>
           <p class="lead">Responde unas preguntas y la app KipZone arma tu plan de entrenamiento según tu nivel, tu meta y los días que puedes correr. Lo sigues desde tu teléfono y tu reloj.</p>
-          <div class="cta-row">
-            <a class="button primary" href="/plan/">Crear mi plan</a>
-            <a class="button ghost" href="/precios/">Ver precios</a>
+          <div class="cta-block">
+            <a class="button cta-trial cta-xl" href="/plan/">Comenzar prueba gratuita <svg class="cta-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+            <p class="cta-note"><b>Primera semana gratis en la app.</b> Cancela cuando quieras.</p>
+            <a class="cta-link" href="/precios/">Ver precios</a>
           </div>
-          <p class="fine">KipZone Pro desde CLP 4.990 al mes. Cancela cuando quieras.</p>
         </div>
         <figure class="hero-phones" aria-label="Capturas de la app KipZone">
           <div class="phone phone-back"><img src="assets/app/mi-objetivo.webp" width="540" height="1144" alt="Pantalla Mi objetivo: preparar media maratón en 16 semanas, 3 días por semana, fuerza 2 veces por semana"></div>
           <div class="phone phone-front"><img src="assets/app/resumen.webp" width="540" height="1144" fetchpriority="high" alt="Resumen del plan: 12 semanas, 3 días de carrera y 1 sesión de fuerza por semana, fondo los domingos"></div>
         </figure>
+      </div>
+    </section>
+
+    <section class="section training" id="entrena" aria-labelledby="training-title">
+      <div class="wrap training-layout">
+        <div class="training-copy">
+          <p class="pro-label">KipZone Pro</p>
+          <h2 id="training-title">El secreto del método noruego, <em>en tu teléfono.</em></h2>
+          <p class="training-promise">Rompe tu récord personal.</p>
+          <p>Entrena con un plan inspirado en el método noruego y adaptado a tu nivel y a tu meta, ya sea correr tus 5K más rápidos o preparar tu primer 10K.</p>
+        </div>
+        <div class="training-trial">
+          <a class="button training-cta cta-trial cta-xl" href="/plan/" aria-describedby="training-trial-note">Comenzar prueba gratuita <svg class="cta-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+          <p class="training-trial-note" id="training-trial-note">Primera semana gratis en la app. Cancela cuando quieras.</p>
+        </div>
+        <figure class="training-visual">
+          <img class="training-banner" src="assets/metodo-noruego-kipzone.webp" width="1600" height="900" loading="lazy" decoding="async" alt="Cuatro iPhone con el plan de entrenamiento de KipZone y un Apple Watch con el logo KZ">
+        </figure>
+        <a class="button training-cta" href="/plan/">Quiero mejorar mi marca</a>
+      </div>
+    </section>
+
+    <section class="kipzone-benefits" id="beneficios-pro" aria-labelledby="benefits-title" data-benefits>
+      <div class="wrap">
+        <p class="benefits-kicker">KipZone Pro</p>
+        <h2 id="benefits-title">¿Por qué <em>KipZone?</em></h2>
+        <div class="benefits-layout">
+          <div class="benefits-media">
+            <figure class="benefits-figure">
+              <img src="assets/beneficios/plan.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Celular con un plan KipZone y una sesión de doble umbral">
+            </figure>
+            <figure class="benefits-figure" hidden>
+              <img src="assets/beneficios/relojes.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Un reloj Garmin y un Apple Watch para correr">
+            </figure>
+            <figure class="benefits-figure" hidden>
+              <img src="assets/beneficios/arena.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Vista aérea de una arena urbana delimitada en verde">
+            </figure>
+            <figure class="benefits-figure" hidden>
+              <img src="assets/beneficios/social-run.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Grupo de amigos corriendo juntos en un parque">
+            </figure>
+          </div>
+          <div class="benefits-content">
+            <ol class="benefits-list" aria-label="Beneficios de KipZone Pro">
+              <li>
+                <h3><button type="button" class="benefits-option" aria-pressed="true" disabled>Planes de carrera personalizados solo para ti</button></h3>
+                <div class="benefits-track" aria-hidden="true"><span></span></div>
+                <p>Entrena con un plan inspirado en el método noruego de doble umbral, ajustado a tu nivel, tu objetivo y los días que puedes correr.</p>
+              </li>
+              <li>
+                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Sincroniza con Garmin o Apple Watch</button></h3>
+                <div class="benefits-track" aria-hidden="true"><span></span></div>
+                <p>Conecta tu reloj compatible y reúne tus corridas en KipZone.</p>
+              </li>
+              <li>
+                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Deja de perder tu territorio.</button></h3>
+                <div class="benefits-track" aria-hidden="true"><span></span></div>
+                <p>Corre en las pistas y parques más populares de tu ciudad. Cada vuelta suma en el ranking mensual. El territorio es de quien acumule más vueltas.</p>
+              </li>
+              <li>
+                <h3><button type="button" class="benefits-option" aria-pressed="false" disabled>Organiza Social Runs recurrentes</button></h3>
+                <div class="benefits-track" aria-hidden="true"><span></span></div>
+                <p>Elige los días y la hora y deja programadas tus corridas con amigos. Los territorios que conquisten juntos quedan protegidos durante 72 horas.</p>
+              </li>
+            </ol>
+            <button type="button" class="benefits-playback" hidden>Pausar rotación</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -82,27 +153,6 @@
       </div>
     </section>
 
-    <section class="section alt" id="incluye" aria-labelledby="pro-title">
-      <div class="wrap includes-layout">
-        <div class="includes-copy">
-          <p class="kicker">KipZone Pro</p>
-          <h2 id="pro-title">Todo lo que necesitas para tu próxima meta</h2>
-          <ul class="features">
-            <li><b>Plan personalizado.</b> Adaptado a tu nivel, a tu meta y a 3, 4, 5 o 6 días por semana.</li>
-            <li><b>Sesiones con ritmos claros.</b> Trote suave, umbral y fondo, con el ritmo de cada parte.</li>
-            <li><b>Garmin y Apple Watch.</b> Tus sesiones llegan al reloj y tus corridas se registran solas.</li>
-            <li><b>Fuerza opcional.</b> Una o dos sesiones por semana para corredores, con videos de cada ejercicio.</li>
-            <li><b>Tu progreso.</b> Volumen semanal, constancia y tiempos, semana a semana.</li>
-            <li><b>Cambia tu plan cuando quieras.</b> Otra meta, otros días u otra fecha de carrera.</li>
-          </ul>
-        </div>
-        <figure class="includes-phones" aria-label="Más capturas de la app KipZone">
-          <div class="phone"><img src="assets/app/preguntas.webp" width="540" height="1144" loading="lazy" alt="Pregunta del plan: cómo describes tu nivel, con tres opciones"></div>
-          <div class="phone"><img src="assets/app/hoy.webp" width="540" height="1144" loading="lazy" alt="Pantalla Hoy: sesiones enviadas a Garmin Connect y la próxima salida larga de 65 minutos"></div>
-        </figure>
-      </div>
-    </section>
-
     <section class="section" id="precio" aria-labelledby="price-title">
       <div class="wrap price-box">
         <div>
@@ -113,8 +163,8 @@
           <div class="price-card best"><span class="tag">Recomendado</span><b>Anual</b><strong>CLP 29.990</strong><small>al año · en Chile</small></div>
           <div class="price-card"><b>Mensual</b><strong>CLP 4.990</strong><small>al mes · en Chile</small></div>
         </div>
-        <p class="fine">Precios para otros países en <a href="/precios/">Precios</a>. En esta web el cobro lo realiza nuestro revendedor Paddle.com. Reembolso completo dentro de 14 días: <a href="/reembolsos/">ver política</a>.</p>
-        <a class="button primary" href="/plan/">Crear mi plan</a>
+        <p class="fine">Precios para otros países en <a href="/precios/">Precios</a>. La semana gratis aplica al activar KipZone Pro en la app. En esta web el cobro lo realiza nuestro revendedor Paddle.com. Reembolso completo dentro de 14 días: <a href="/reembolsos/">ver política</a>.</p>
+        <a class="button cta-trial cta-xl" href="/plan/">Comenzar prueba gratuita <svg class="cta-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
       </div>
     </section>
 
@@ -162,6 +212,8 @@
       </div>
     </section>
   </main>
+
+  <a class="button cta-trial cta-sticky" href="/plan/">Comenzar prueba gratuita</a>
 
   <footer class="wrap site-footer">
     <small>KipZone Pro · Germán Neftalí Carrasco Martínez · Chile</small>
