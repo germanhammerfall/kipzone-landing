@@ -34,7 +34,7 @@ const PROOF = {
 // En Polar, el Success URL del link debe ser https://kipzone.run/plan/?compra=ok
 // Ejemplo: 'https://buy.polar.sh/polar_cl_XXXX?reference_id={uid}'
 // Vacío = pago web en pausa: el plan lleva a descargar la app.
-const WEB_PURCHASE_LINK = '';
+const WEB_PURCHASE_LINK = 'https://buy.polar.sh/polar_cl_DO6AYtvnOmHcYhEvg0IwjzXlLr2t6aKmloE8F1BWujX?reference_id={uid}';
 
 const APP_STORE = 'https://apps.apple.com/app/id6805294126';
 const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.redsocial';
