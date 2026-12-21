@@ -608,9 +608,11 @@ const SCREENS = [
           h('p', {}, starting && tapped[0] !== 'start'
             ? `Respondiste «Estoy empezando», por eso tu nivel es Inicio. Para ${tapped[1]} cambia tu nivel.`
             : `${tapped[3]} Tú corres ${minutes} minutos.`),
-          h('button', { type: 'button', class: 'text-button', onclick: () => { levelTapped = null; go(starting && tapped[0] !== 'start' ? 'level' : 'current'); } },
-            starting && tapped[0] !== 'start' ? 'Cambiar mi nivel' : 'Cambiar lo que corro'));
+          h('button', { type: 'button', class: 'text-button', onclick: () => { levelTapped = null; render(); } },
+            `Seguir con ${E.LEVEL_NAMES[level]}`));
       }
+      // Si tocó otro nivel, el botón grande lleva a cambiar la respuesta que lo decide.
+      const changeTo = levelHint && (a.experience === 'starting' && tapped[0] !== 'start' ? 'level' : 'current');
       return {
         className: 'value',
         body: [
@@ -621,18 +623,22 @@ const SCREENS = [
             steps.map(([id, name, sub]) => h('li', {},
               h('button', {
                 type: 'button',
-                class: `level${id === level ? ' is-current' : ''}${id === levelTapped && id !== level ? ' is-tapped' : ''}`,
-                'aria-current': id === level ? 'true' : null,
+                // En verde va el nivel elegido (al entrar, el tuyo). Si eliges
+                // otro, el tuyo queda solo con borde y la marca «Tu nivel».
+                class: `level${id === (levelTapped || level) ? ' is-selected' : ''}${id === level && levelTapped && levelTapped !== level ? ' is-yours' : ''}`,
+                'aria-pressed': id === (levelTapped || level) ? 'true' : 'false',
                 onclick: () => {
-                  levelTapped = id;
+                  levelTapped = id === level ? null : id;
                   render();
-                  document.querySelector('.level-hint')?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+                  document.querySelector('.level-hint')?.scrollIntoView({ block: 'nearest' });
                 },
               }, h('b', {}, name), h('small', {}, id === level ? `${sub} · Tu nivel` : sub))))),
           levelHint,
           h('p', { class: 'note' }, 'Ningún nivel queda fuera: cada uno tiene su plan.'),
         ],
-        cta: { label: 'Continuar', onClick: next },
+        cta: changeTo
+          ? { label: changeTo === 'level' ? 'Cambiar mi nivel' : 'Cambiar lo que corro', onClick: () => go(changeTo) }
+          : { label: 'Continuar', onClick: next },
       };
     },
   },
@@ -1616,6 +1622,8 @@ function render() {
 }
 
 function paint(screen, view) {
+  // Si solo cambia algo dentro de la misma pantalla, la página no se mueve.
+  const sameScreen = document.body.dataset.step === screen.id;
   document.body.dataset.kind = screen.kind;
   document.body.dataset.step = screen.id;
 
@@ -1633,7 +1641,7 @@ function paint(screen, view) {
   brandEl.hidden = index >= 0;
   backEl.style.visibility = screen.kind === 'cover' || screen.kind === 'loading' || screen.id === 'saved' || screen.id === 'done' ? 'hidden' : 'visible';
 
-  screenEl.className = `screen ${view.className || screen.kind}${goingBack ? ' is-back' : ''}`;
+  screenEl.className = `screen ${view.className || screen.kind}${goingBack ? ' is-back' : ''}${sameScreen ? ' is-same' : ''}`;
   screenEl.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
 
   actionsEl.replaceChildren();
@@ -1644,7 +1652,7 @@ function paint(screen, view) {
 
   const title = screenEl.querySelector('#titulo');
   document.title = `${title ? title.textContent : 'Tu plan'} · KipZone`;
-  window.scrollTo(0, 0);
+  if (!sameScreen) window.scrollTo(0, 0);
 }
 
 // ---- Arranque ----
