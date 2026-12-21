@@ -748,7 +748,7 @@ const SCREENS = [
           feature('person', 'Hecho a tu medida', 'Con tu meta, tu nivel, lo que corres hoy y los días que elegiste.'),
           feature('gauge', 'El ritmo de cada sesión', 'Cuánto correr suave y a qué ritmo hacer el umbral, al segundo. Sin adivinar.'),
           feature('battery', 'Esfuerzo bien dosificado', 'Los días exigentes nunca van seguidos ni pegados al fondo.'),
-          feature('watch', 'Guía en tu reloj', 'Cada sesión llega a tu Apple Watch con alertas de ritmo en cada tramo.')),
+          feature('watch', 'Guía en tu reloj', 'Cada sesión llega a tu Garmin o a tu Apple Watch, con el ritmo de cada tramo.')),
       ],
       cta: { label: 'Continuar', onClick: next },
     }),
@@ -1377,7 +1377,8 @@ function proFeatures() {
   return h('ul', { class: 'features' },
     feature('target', 'Plan del método noruego', 'Adaptado a tu nivel y a tu meta: 5K, 10K, media maratón o maratón.'),
     feature('zone', 'Tu Zona Dorada', 'Tu ritmo de umbral: la intensidad justa para mejorar sin pasarte.'),
-    feature('watch', 'Las sesiones, en tu Apple Watch', 'Llegan a la app Entrenamiento con alertas de ritmo. Necesitas iPhone con iOS 17 o superior.'),
+    feature('watch', 'Las sesiones, en tu reloj', 'Garmin o Apple Watch: cada sesión llega al reloj y tus corridas vuelven solas a la app. Apple Watch necesita iPhone con iOS 17 o superior.'),
+    feature('dumbbell', 'Fuerza para corredores', 'Si quieres, suma sesiones de fuerza a tu plan, con videos de cada ejercicio.'),
     feature('trophy', 'Arenas y ranking', 'Compite en las arenas y sube en el ranking de tu zona.'));
 }
 
