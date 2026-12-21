@@ -1,7 +1,7 @@
 # pro.kipzone.run
 
-Sitio de **KipZone Pro**, la suscripción que se cobra con Paddle (vía RevenueCat).
-Es el dominio que se envía a Paddle en *Website approval*: solo muestra la app,
+Sitio de **KipZone Pro**, la suscripción que se cobra con Polar (polar.sh). Polar
+aprobó la cuenta con este dominio el 2026-12-21 (Paddle lo había rechazado). Este sitio solo muestra la app,
 KipZone Pro, sus precios, el plan/pago y las páginas legales. No tiene
 organizadores, eventos, boletos ni canjes; eso sigue en `kipzone.run`.
 
@@ -25,8 +25,11 @@ publica esta carpeta (`.assetsignore`).
 En Cloudflare: Workers & Pages → Create → Import a repository → este repo, con
 **Root directory** `pro`. `wrangler.jsonc` crea el dominio `pro.kipzone.run`.
 
-Antes de enviarlo a Paddle:
+Cobro web con Polar:
 
 1. Firebase → Authentication → Settings → Authorized domains: agregar `pro.kipzone.run`.
-2. RevenueCat → Web Purchase Link: URL de retorno `https://pro.kipzone.run/plan/?compra=ok`.
-3. Paddle → Settings → Website approval: enviar `pro.kipzone.run`.
+2. Polar → Catalog → Checkout Links: Success URL `https://pro.kipzone.run/plan/?compra=ok`.
+3. Poner el link de Polar en `WEB_PURCHASE_LINK` de `public/plan/plan.js`, terminado en
+   `?reference_id={uid}`.
+4. Polar → Settings → Webhooks: apuntar a la función `polarWebhook` (repo kipzone-app),
+   que activa «Kipzone Pro» en RevenueCat para el UID que llega en `reference_id`.

@@ -26,12 +26,14 @@ const PROOF = {
   ],
 };
 
-// El enlace de RevenueCat recibe el UID de Firebase para activar Pro
-// en la misma cuenta. Paddle procesa la compra.
-// RevenueCat vuelve a https://kipzone.run/plan/?compra=ok tras la compra.
-// Pago web en pausa: Paddle no aprobó la cuenta, así que el plan lleva a
-// descargar la app y activar Pro ahí. Para volver a cobrar en la web, pon
-// de nuevo 'https://pay.rev.cat/spbmntpyfdqqwnrf/{uid}'.
+// Pago web con Polar (polar.sh), que es el comerciante registrado.
+// WEB_PURCHASE_LINK es el link de pago de Polar (Catalog > Checkout Links)
+// terminado en ?reference_id={uid}: Polar guarda el UID de Firebase en la
+// suscripción, y la función polarWebhook (repo kipzone-app) activa
+// «Kipzone Pro» en RevenueCat para ese UID.
+// En Polar, el Success URL del link debe ser https://kipzone.run/plan/?compra=ok
+// Ejemplo: 'https://buy.polar.sh/polar_cl_XXXX?reference_id={uid}'
+// Vacío = pago web en pausa: el plan lleva a descargar la app.
 const WEB_PURCHASE_LINK = '';
 
 const APP_STORE = 'https://apps.apple.com/app/id6805294126';
@@ -1411,7 +1413,7 @@ function renderPaywall() {
   }
   const url = !payInApp && purchaseUrl();
 
-  // Pago en la web: con cuenta y con el enlace de RevenueCat configurado.
+  // Pago en la web: con cuenta y con el link de Polar configurado.
   if (url) {
     track('embudo_pago_visto', { objetivo: a.goal, nivel: a.experience });
     return {
@@ -1459,7 +1461,7 @@ function renderPaywall() {
   };
 }
 
-// Vuelta desde el pago de RevenueCat: kipzone.run/plan/?compra=ok
+// Vuelta desde el pago de Polar: kipzone.run/plan/?compra=ok
 function renderPurchaseDone() {
   track('embudo_compra_ok');
   return {
