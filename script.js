@@ -169,10 +169,10 @@ if (heroMap && mapToggle) {
   heroMap.addEventListener('playing', () => {
     hero.classList.add('map-playing');
     mapToggle.hidden = false;
-    mapToggle.textContent = 'Pausar mapa';
+    mapToggle.textContent = mapToggle.dataset.labelPause || 'Pausar mapa';
   });
   heroMap.addEventListener('pause', () => {
-    mapToggle.textContent = 'Reproducir mapa';
+    mapToggle.textContent = mapToggle.dataset.labelPlay || 'Reproducir mapa';
   });
   mapToggle.addEventListener('click', () => {
     pausedByUser = !heroMap.paused;

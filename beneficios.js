@@ -29,7 +29,9 @@
   }
 
   function syncPlayback() {
-    playback.textContent = playing ? 'Pausar rotación' : 'Reanudar rotación';
+    playback.textContent = playing
+      ? (playback.dataset.labelPause || 'Pausar rotación')
+      : (playback.dataset.labelPlay || 'Reanudar rotación');
     const shouldRun = playing && inView && !document.hidden;
     if (shouldRun && !frameId) {
       frameId = requestAnimationFrame(advance);
