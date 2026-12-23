@@ -8,8 +8,12 @@
   "observability": {
     "enabled": true
   },
+  // Solo atiende la vuelta de Apple; el resto son archivos estáticos.
+  "main": "./worker.js",
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/plan/apple/"]
   },
   "routes": [
     { "pattern": "pro.kipzone.run", "custom_domain": true }
