@@ -494,15 +494,15 @@ const SCREENS = [
     kind: 'cover',
     render: () => ({
       body: [
-        h('figure', { class: 'cover-art' }, h('img', { src: 'assets/corredores.webp?v=1', width: 941, height: 1672, alt: '', fetchpriority: 'high' })),
+        h('figure', { class: 'cover-art' }, h('img', { src: document.getElementById('cover-photo')?.href || 'assets/club-kipzone.webp', width: 1200, height: 800, alt: '', fetchpriority: 'high' })),
         h('div', { class: 'cover-copy' },
           h('p', { class: 'eyebrow' }, 'KipZone Pro'),
-          h('h1', { id: 'titulo' }, 'Comienza tu ', h('span', {}, 'viaje.')),
-          h('p', { class: 'lead' }, 'Tu plan con el método noruego, a tu medida. Responde y te mostramos tu plan.'),
+          h('h1', { id: 'titulo' }, 'Corramos ', h('span', {}, 'juntos.')),
+          h('p', { class: 'lead' }, 'Cuéntanos qué distancia te ilusiona correr y qué días puedes entrenar. Armemos un plan a tu ritmo.'),
           hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); forget(); render(); } }, 'Empezar de cero')),
       ],
-      cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Empezar', onClick: () => (hasProgress() ? go(resumeStep()) : next()) },
-      note: 'Toma 3 minutos · Gratis',
+      cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Crear mi plan', onClick: () => (hasProgress() ? go(resumeStep()) : next()) },
+      note: '3 minutos · Cuestionario gratuito',
     }),
   },
 
