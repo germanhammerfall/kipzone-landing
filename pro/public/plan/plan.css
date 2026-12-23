@@ -428,11 +428,11 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .placeholder b { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
 .placeholder p { margin: 0; color: var(--label-2); }
 .placeholder + .placeholder, .placeholder-after { margin-top: 12px; }
-.testimonial footer::before { content: "— "; }
+.testimonial footer img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
 .testimonials { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .testimonial { padding: 18px; border-radius: 18px; background: var(--surface); }
 .testimonial blockquote { margin: 0; font-size: 17px; }
-.testimonial footer { margin-top: 10px; color: var(--label-2); font-size: 14px; }
+.testimonial footer { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: var(--label-2); font-size: 14px; }
 .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 10px; margin-bottom: 16px; }
 
 /* ---- Pantalla de pago ---- */
