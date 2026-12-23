@@ -212,26 +212,18 @@ export async function createAccount({ method, email, password, name, login }) {
   if (lastSnapshot) {
     pending = lastSnapshot;
     window.clearTimeout(timer);
-    await flush();
+    void flush();
   }
   const member = auth.currentUser;
-  let verification = '';
-  if (method === 'email' && !existing) {
-    try {
-      await authSdk.updateProfile(member, { displayName: name });
-    } catch {
-      // La cuenta ya existe. No interrumpir la verificación por el perfil.
-    }
-    if (!member.emailVerified) {
-      try {
-        await sendVerification(member.uid);
-        verification = 'sent';
-      } catch {
-        verification = 'failed';
-      }
-    }
+  // Tras autenticar, ninguna tarea secundaria debe retener el embudo.
+  const registration = method === 'email' && !existing;
+  if (registration) {
+    void authSdk.updateProfile(member, { displayName: name }).catch(() => {});
   }
-  return { ...accountOf(member), existing, name: member.displayName || (!existing && name), verification };
+  const verification = registration && !member.emailVerified
+    ? sendVerification(member.uid).then(() => 'sent', () => 'failed')
+    : null;
+  return { ...accountOf(member), existing, name: member.displayName || (registration ? name : ''), verification };
 }
 
 export async function sendVerification(uid) {

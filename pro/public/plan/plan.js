@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=1';
-import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=6';
+import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=7';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -1291,7 +1291,7 @@ async function saveAccount(method, email, password) {
     track('embudo_cuenta_creada', { metodo: account.provider, existente: account.existing });
     accountBusy = false;
     welcome = account;
-    resendAfter = account.verification === 'sent' ? Date.now() + 30000 : 0;
+    resendAfter = account.verification ? Date.now() + 30000 : 0;
     go('welcome');
   } catch (error) {
     accountBusy = false;
@@ -1301,6 +1301,10 @@ async function saveAccount(method, email, password) {
         ? `No pudimos entrar con ${PROVIDER_NAMES[method]}. Prueba con otro método.`
         : ACCOUNT_ERRORS[code] || 'No pudimos guardar tu plan. Vuelve a intentarlo en un momento.';
       accountResetOffer = method === 'email' && ['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(code);
+      if (accountResetOffer && !login) {
+        login = true;
+        accountError = 'No pudimos entrar con esos datos. Si ya tienes cuenta, usa tu contraseña de KipZone o el método con el que te registraste. Para crear otra cuenta, usa otro correo.';
+      }
       track('embudo_cuenta_error', { codigo: code || 'desconocido', metodo: method });
     }
     render();
@@ -1311,9 +1315,17 @@ function renderWelcome() {
   const member = welcome;
   const first = member.name?.trim().split(/\s+/)[0];
   const message = h('p', { class: 'lead', role: 'status' },
-    member.verification === 'failed' ? 'No pudimos enviar el correo de verificación. Inténtalo de nuevo.'
-      : member.verification ? `Enviamos un enlace a ${member.email}. Ábrelo para verificar tu correo. Puedes seguir con tu plan mientras tanto.`
+    member.verification ? '¡Tu cuenta está lista! Sigue con tu plan. Puedes verificar tu correo más tarde.'
       : 'Tu cuenta está lista. Sigamos preparando tu plan de entrenamiento.');
+  member.verification?.then(status => {
+    if (member !== welcome || !message.isConnected) return;
+    if (status === 'failed') {
+      resendAfter = 0;
+      message.textContent = 'No pudimos enviar el correo de verificación. Puedes continuar con tu plan y verificarlo más tarde.';
+    } else {
+      message.textContent = `¡Tu cuenta está lista! Puedes continuar y verificar tu correo más tarde. Enviamos un enlace a ${member.email}.`;
+    }
+  });
   const resend = h('button', { class: 'text-button', type: 'button', onclick: async () => {
     if (Date.now() < resendAfter) {
       message.textContent = 'Revisa tu bandeja de entrada y la carpeta de spam. Espera 30 segundos antes de volver a pedir el enlace.';
