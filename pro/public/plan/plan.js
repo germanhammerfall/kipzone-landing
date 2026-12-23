@@ -605,41 +605,43 @@ const SCREENS = [
         ['method', 'Método', '4 a 6 h por semana', 'Método necesita de 240 a 360 minutos por semana.'],
         ['volume', 'Más volumen', 'Más de 6 h por semana', 'Más volumen necesita más de 360 minutos por semana.'],
       ];
-      const tapped = steps.find((st) => st[0] === levelTapped);
-      let levelHint = null;
-      if (tapped && tapped[0] !== level) {
-        const starting = a.experience === 'starting';
-        levelHint = h('div', { class: 'level-hint', role: 'status' },
-          h('p', {}, starting && tapped[0] !== 'start'
-            ? `Respondiste «Estoy empezando», por eso tu nivel es Inicio. Para ${tapped[1]} cambia tu nivel.`
-            : `${tapped[3]} Tú corres ${minutes} minutos.`),
-          h('button', { type: 'button', class: 'text-button', onclick: () => { levelTapped = null; render(); } },
+      const starting = a.experience === 'starting';
+      const preview = levelTapped || level;
+      const changeTo = preview !== level && (starting ? 'level' : 'current');
+      // Las explicaciones comparten la misma celda. La más alta reserva
+      // el espacio necesario incluso si cambia la fuente o el ancho.
+      const hints = steps.map(([id, name, , requirement]) => {
+        const yours = id === level;
+        const message = yours
+          ? 'Toca otro nivel para comparar los requisitos. Cada nivel tiene su propio plan.'
+          : starting
+            ? `Respondiste «Estoy empezando», por eso tu nivel es Inicio. Para ${name} cambia tu nivel.`
+            : `${requirement} Tú corres ${minutes} minutos.`;
+        return h('div', { class: 'level-hint', 'aria-hidden': String(id !== preview), inert: id !== preview },
+          h('p', {}, message),
+          !yours && h('button', { type: 'button', class: 'text-button', onclick: () => { levelTapped = null; render(); } },
             `Seguir con ${E.LEVEL_NAMES[level]}`));
-      }
-      // Si tocó otro nivel, el botón grande lleva a cambiar la respuesta que lo decide.
-      const changeTo = levelHint && (a.experience === 'starting' && tapped[0] !== 'start' ? 'level' : 'current');
+      });
       return {
-        className: 'value',
+        className: 'value level-comparison',
         body: [
           header('Tu punto de partida', ['Tu nivel: ', h('span', { class: 'accent' }, E.LEVEL_NAMES[level]), '.']),
           h('p', { class: 'lead' }, text),
-          h('p', { class: 'note level-note' }, a.experience === 'starting' ? 'Se calcula con tu respuesta «Estoy empezando».' : `Se calcula con tus ${minutes} minutos por semana. Toca un nivel para ver qué necesita.`),
           h('ul', { class: 'levels', 'aria-label': 'Niveles del plan' },
             steps.map(([id, name, sub]) => h('li', {},
               h('button', {
                 type: 'button',
                 // En verde va el nivel elegido (al entrar, el tuyo). Si eliges
                 // otro, el tuyo queda solo con borde y la marca «Tu nivel».
-                class: `level${id === (levelTapped || level) ? ' is-selected' : ''}${id === level && levelTapped && levelTapped !== level ? ' is-yours' : ''}`,
-                'aria-pressed': id === (levelTapped || level) ? 'true' : 'false',
+                class: `level${id === preview ? ' is-selected' : ''}${id === level && levelTapped && levelTapped !== level ? ' is-yours' : ''}`,
+                'aria-pressed': id === preview ? 'true' : 'false',
                 onclick: () => {
                   levelTapped = id === level ? null : id;
                   render();
-                  document.querySelector('.level-hint')?.scrollIntoView({ block: 'nearest' });
+                  document.querySelector('.level[aria-pressed=true]')?.focus({ preventScroll: true });
                 },
               }, h('b', {}, name), h('small', {}, id === level ? `${sub} · Tu nivel` : sub))))),
-          levelHint,
-          h('p', { class: 'note' }, 'Ningún nivel queda fuera: cada uno tiene su plan.'),
+          h('div', { class: 'level-hints', role: 'status' }, hints),
         ],
         cta: changeTo
           ? { label: changeTo === 'level' ? 'Cambiar mi nivel' : 'Cambiar lo que corro', onClick: () => go(changeTo) }

@@ -383,15 +383,23 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
   text-align: left;
   cursor: pointer;
   box-shadow: inset 0 0 0 2px transparent;
-  transition: background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .1s ease;
+  transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
 }
-.level:active { transform: scale(.98); }
 .level b { color: var(--label); font-weight: 600; }
 .level small { font-size: 13px; }
 .level.is-selected { background: var(--accent); color: rgba(10, 13, 9, .7); }
 .level.is-selected b { color: var(--accent-ink); }
 .level.is-yours { box-shadow: inset 0 0 0 2px var(--accent); }
-.level-note { margin: -16px 0 16px; }
+.level-hints { display: grid; }
+.level-hint[aria-hidden="true"] { visibility: hidden; }
+.level-hint { grid-area: 1 / 1; }
+.screen.level-comparison { padding-block: 18px 12px; animation: none; }
+.level-comparison.value h1 { margin-bottom: 12px; }
+.level-comparison .lead { margin: 0 0 16px; }
+@media (max-width: 440px) {
+  .level-comparison .level { padding: 10px 12px; }
+  .level-comparison .level-hint { padding: 10px 12px; }
+}
 .level-hint { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: var(--surface); }
 .level-hint p { margin: 0; color: var(--label); font-size: 15px; }
 .level-hint .text-button { margin: 8px 0 0; }
