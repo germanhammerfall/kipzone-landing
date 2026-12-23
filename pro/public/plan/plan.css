@@ -99,48 +99,53 @@ h1 + .list, h1 + .segments, h1 + .pills { margin-top: 28px; }
 .funnel { position: relative; isolation: isolate; }
 .actions-note a { color: inherit; }
 body[data-kind="cover"] {
-  --paper: #fffaf0;
-  --ink: #17291e;
-  background: var(--paper);
-  color: var(--ink);
+  --bg: #0d0e0b;
+  --accent: #d8ff1f;
+  --label: #f6f6ef;
+  --muted: #e0d8c9;
+  --display: "Barlow Condensed", Impact, "Arial Narrow", sans-serif;
+  font-family: "DM Sans", system-ui, sans-serif;
+  letter-spacing: normal;
+  background: var(--bg);
+  color: var(--label);
 }
 body[data-kind="cover"] .funnel { width: 100%; }
-body[data-kind="cover"] .bar { background: linear-gradient(#0a1a10d9, transparent); padding-bottom: 32px; }
+body[data-kind="cover"] .bar { background: linear-gradient(#090a08d9, transparent); padding-bottom: 32px; }
 .screen.cover { display: flex; flex-direction: column; padding: 0; animation: none; }
-.cover-art { position: relative; margin: 0; flex: 1; min-height: 220px; background: #354c36; }
+.cover-art { position: relative; margin: 0; flex: 1; min-height: 220px; background: var(--surface); }
 .cover-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover-art img[src$="club-portada-1.webp"] { object-position: 33% center; }
-.cover-art img[src$="club-portada-2.webp"] { object-position: 54% center; }
+.cover-art img[src$="club-portada-2.webp"] { object-position: 58% center; }
 .cover-art img[src$="club-kipzone.webp"] { object-position: 42% center; }
-.cover-copy { position: relative; margin-top: -24px; padding: 28px 24px 0; border-radius: 26px 26px 0 0; background: var(--paper); }
-.cover .eyebrow { color: #356344; display: flex; gap: 9px; align-items: center; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; }
-.cover .eyebrow::before { content: ""; width: 28px; height: 5px; background: #a9ce00; transform: skewX(-25deg); }
-.cover h1 { font-size: clamp(44px, 13vw, 62px); line-height: .99; letter-spacing: -.055em; }
-.cover h1 span { display: block; font-family: Georgia, serif; font-style: italic; color: #356344; font-size: 1.16em; }
-.cover .lead { margin: 14px 0 0; color: #425045; font-size: 17px; line-height: 1.45; }
+.cover-copy { position: relative; margin-top: -24px; padding: 28px 24px 0; border-radius: 26px 26px 0 0; background: var(--bg); }
+.cover .eyebrow { color: var(--label); font-weight: 800; display: flex; gap: 9px; align-items: center; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; }
+.cover .eyebrow::before { content: ""; width: 28px; height: 5px; background: var(--accent); transform: skewX(-25deg); }
+.cover h1 { font: italic 900 clamp(46px, 15vw, 74px)/.92 var(--display); text-transform: uppercase; letter-spacing: 0; }
+.cover h1 span { display: block; color: var(--accent); }
+.cover .lead { margin: 14px 0 0; color: var(--muted); font-size: 17px; line-height: 1.45; }
 .resume { margin-top: 12px; padding: 4px 0; border: 0; background: none; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-body[data-kind="cover"] .actions { position: static; padding: 22px 24px max(20px, env(safe-area-inset-bottom)); background: var(--paper); }
-body[data-kind="cover"] .actions-note { color: #515d51; }
-body[data-kind="cover"] .cta { border-radius: 32px; }
+body[data-kind="cover"] .actions { position: static; padding: 22px 24px max(20px, env(safe-area-inset-bottom)); background: var(--bg); }
+body[data-kind="cover"] .actions-note { color: var(--muted); }
+body[data-kind="cover"] .cta { border-radius: 32px; font-weight: 800; }
 body[data-kind="cover"] .cta::after { content: "→"; font-size: 22px; }
-@media (max-width: 799px) and (min-width: 540px), (min-width: 800px) and (max-aspect-ratio: 1/1) {
+@media (max-width: 799px) and (min-width: 540px), (min-width: 800px) and (max-aspect-ratio: 7/5) {
   body[data-kind="cover"] .funnel { max-width: 620px; }
 }
-@media (min-width: 800px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 800px) and (min-aspect-ratio: 7/5) {
   body[data-kind="cover"] .funnel { --split: 52%; justify-content: center; max-width: 1480px; padding-block: 40px; }
   body[data-kind="cover"] .bar { right: calc(100% - var(--split)); top: 28px; left: 28px; border-radius: 26px 26px 0 0; padding-top: 22px; }
   body[data-kind="cover"] .bar-brand img { width: 126px; }
   .screen.cover { flex: none; }
   .cover-art { position: absolute; inset: 28px calc(100% - var(--split)) 28px 28px; border-radius: 26px; overflow: hidden; }
   .cover-copy, body[data-kind="cover"] .actions { width: min(40%, 460px); margin: 0 0 0 56%; padding: 0; }
-  .cover h1 { font-size: clamp(56px, 6.1vw, 90px); }
+  .cover h1 { font-size: clamp(60px, 7.4vw, 98px); }
   .cover .eyebrow { margin-bottom: 20px; }
   .cover .lead { margin-top: 22px; font-size: 20px; max-width: 38ch; }
   body[data-kind="cover"] .actions { padding-top: 32px; }
 }
 @media (max-height: 715px) and (max-width: 799px) {
   .cover-copy { padding-top: 18px; }
-  .cover h1 { font-size: 39px; }
+  .cover h1 { font-size: clamp(42px, 13vw, 56px); }
   .cover .lead { font-size: 16px; margin-top: 10px; }
   body[data-kind="cover"] .actions { padding-top: 14px; }
 }
