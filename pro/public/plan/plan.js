@@ -390,7 +390,6 @@ function toggleDay(days, d) {
 }
 
 let advanceTimer = 0;
-let levelTapped = null; // nivel tocado en «Tu nivel», solo para mostrar la explicación
 
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -690,73 +689,6 @@ const SCREENS = [
   { id: 'account', kind: 'account', when: () => !accountUid && !state.deferred, render: renderAccount },
   { id: 'welcome', kind: 'account', when: () => Boolean(welcome), render: renderWelcome },
 
-  // ---- Confianza 2: tu nivel ----
-  {
-    id: 'yourLevel',
-    kind: 'value',
-    render: () => {
-      const a = state.answers;
-      const level = levelOf();
-      const minutes = currentMinutes();
-      const text = {
-        start: 'Empiezas alternando correr y caminar 3 días por semana, con un día libre entre medio. En 9 semanas llegas a correr 30 minutos seguidos.',
-        base: `Una sesión de umbral por semana y el resto rodajes fáciles. Partimos de tus ${minutes} minutos por semana.`,
-        method: 'La semana del método: dos sesiones de umbral, un rodaje fácil y una salida larga, con días suaves entre medio.',
-        volume: 'La semana del método más rodajes fáciles extra hasta completar tus minutos, sin juntar dos sesiones de umbral.',
-      }[level];
-      // El nivel no se elige: sale de los minutos por semana (y de «Estoy
-      // empezando»), con las mismas reglas de la app.
-      const steps = [
-        ['start', 'Inicio', 'Empiezas de cero', 'Inicio es para quien está empezando o todavía no corre.'],
-        ['base', 'Base', 'Hasta 4 h por semana', 'Base necesita de 1 a 239 minutos por semana.'],
-        ['method', 'Método', '4 a 6 h por semana', 'Método necesita de 240 a 360 minutos por semana.'],
-        ['volume', 'Más volumen', 'Más de 6 h por semana', 'Más volumen necesita más de 360 minutos por semana.'],
-      ];
-      const starting = a.experience === 'starting';
-      const preview = levelTapped || level;
-      const changeTo = preview !== level && (starting ? 'level' : 'current');
-      // Las explicaciones comparten la misma celda. La más alta reserva
-      // el espacio necesario incluso si cambia la fuente o el ancho.
-      const hints = steps.map(([id, name, , requirement]) => {
-        const yours = id === level;
-        const message = yours
-          ? 'Toca otro nivel para comparar los requisitos. Cada nivel tiene su propio plan.'
-          : starting
-            ? `Respondiste «Estoy empezando», por eso tu nivel es Inicio. Para ${name} cambia tu nivel.`
-            : `${requirement} Tú corres ${minutes} minutos.`;
-        return h('div', { class: 'level-hint', 'aria-hidden': String(id !== preview), inert: id !== preview },
-          h('p', {}, message),
-          !yours && h('button', { type: 'button', class: 'text-button', onclick: () => { levelTapped = null; render(); } },
-            `Seguir con ${E.LEVEL_NAMES[level]}`));
-      });
-      return {
-        className: 'value level-comparison',
-        body: [
-          header('Tu punto de partida', ['Tu nivel: ', h('span', { class: 'accent' }, E.LEVEL_NAMES[level]), '.']),
-          h('p', { class: 'lead' }, text),
-          h('ul', { class: 'levels', 'aria-label': 'Niveles del plan' },
-            steps.map(([id, name, sub]) => h('li', {},
-              h('button', {
-                type: 'button',
-                // En verde va el nivel elegido (al entrar, el tuyo). Si eliges
-                // otro, el tuyo queda solo con borde y la marca «Tu nivel».
-                class: `level${id === preview ? ' is-selected' : ''}${id === level && levelTapped && levelTapped !== level ? ' is-yours' : ''}`,
-                'aria-pressed': id === preview ? 'true' : 'false',
-                onclick: () => {
-                  levelTapped = id === level ? null : id;
-                  render();
-                  document.querySelector('.level[aria-pressed=true]')?.focus({ preventScroll: true });
-                },
-              }, h('b', {}, name), h('small', {}, id === level ? `${sub} · Tu nivel` : sub))))),
-          h('div', { class: 'level-hints', role: 'status' }, hints),
-        ],
-        cta: changeTo
-          ? { label: changeTo === 'level' ? 'Cambiar mi nivel' : 'Cambiar lo que corro', onClick: () => go(changeTo) }
-          : { label: 'Continuar', onClick: next },
-      };
-    },
-  },
-
   // ---- Marca de referencia ----
   {
     id: 'reference',
@@ -850,24 +782,6 @@ const SCREENS = [
     },
   },
 
-  // ---- Confianza 3: cómo funciona ----
-  {
-    id: 'how',
-    kind: 'value',
-    render: () => ({
-      className: 'value',
-      body: [
-        header('Cómo funciona', 'Un plan que te dice qué hacer cada día.'),
-        h('ul', { class: 'features' },
-          feature('person', 'Hecho a tu medida', 'Con tu meta, tu nivel, lo que corres hoy y los días que elegiste.'),
-          feature('gauge', 'El ritmo de cada sesión', 'Cuánto correr suave y a qué ritmo hacer el umbral, al segundo. Sin adivinar.'),
-          feature('battery', 'Esfuerzo bien dosificado', 'Los días exigentes nunca van seguidos ni pegados al fondo.'),
-          feature('watch', 'Guía en tu reloj', 'Cada sesión llega a tu Garmin o a tu Apple Watch, con el ritmo de cada tramo.')),
-      ],
-      cta: { label: 'Continuar', onClick: next },
-    }),
-  },
-
   // ---- Inicio ----
   {
     id: 'start',
@@ -958,7 +872,7 @@ const SCREENS = [
     },
   },
 
-  // ---- Confianza 4: prueba social ----
+  // ---- Prueba social ----
   {
     id: 'proof',
     kind: 'value',
@@ -1118,7 +1032,7 @@ const SCREENS = [
 function feature(icon, title, text) {
   return h('li', { class: 'feature' },
     h('span', { class: 'feature-icon' }, svg(icon)),
-    h('div', {}, h('b', {}, title), h('p', {}, text)));
+    h('div', {}, h('b', {}, title), text && h('p', {}, text)));
 }
 
 function metric(label, value, unit, accent) {
@@ -1720,11 +1634,10 @@ function storeButtons(note) {
 
 function proFeatures() {
   return h('ul', { class: 'features' },
-    feature('target', 'Plan del método noruego', 'Adaptado a tu nivel y a tu meta: 5K, 10K, media maratón o maratón.'),
-    feature('zone', 'Tu Zona Dorada', 'Tu ritmo de umbral: la intensidad justa para mejorar sin pasarte.'),
-    feature('watch', 'Las sesiones, en tu reloj', 'Garmin o Apple Watch: cada sesión llega al reloj y tus corridas vuelven solas a la app. Apple Watch necesita iPhone con iOS 17 o superior.'),
-    feature('dumbbell', 'Fuerza para corredores', 'Si quieres, suma sesiones de fuerza a tu plan, con videos de cada ejercicio.'),
-    feature('trophy', 'Arenas y ranking', 'Compite en las arenas y sube en el ranking de tu zona.'));
+    feature('target', 'Plan del método noruego'),
+    feature('watch', 'Las sesiones, en tu reloj', 'Sincroniza Garmin o Apple Watch.'),
+    feature('dumbbell', 'Fuerza para corredores', 'Con videos de cada ejercicio.'),
+    feature('trophy', 'Arenas y ranking', 'Compite en tu zona.'));
 }
 
 function answersSummary() {
@@ -1943,7 +1856,6 @@ function next() {
 
 function go(id) {
   window.clearTimeout(advanceTimer);
-  levelTapped = null;
   goingBack = false;
 
   accountError = '';
@@ -2006,8 +1918,8 @@ function render() {
 // Hitos estables: añadir preguntas de fuerza o carrera no hace retroceder la barra.
 const progressByStep = {
   motive: 2, method: 4, benefit1: 6, benefit2: 8, benefit3: 10, goal: 12, level: 15, current: 20, account: 25, welcome: 30,
-  yourLevel: 35, reference: 40, frequency: 45, available: 50, longRun: 55,
-  how: 60, start: 65, race: 70, goalTime: 75, weeks: 75, proof: 78,
+  reference: 37, frequency: 44, available: 51, longRun: 58,
+  start: 65, race: 70, goalTime: 75, weeks: 75, proof: 78,
   strength: 80, strengthLevel: 83, strengthFocus: 85, strengthMinutes: 87,
   strengthPerWeek: 89, strengthDays: 91, gear: 94, finishAccount: 96,
   loading: 99, summary: 100,

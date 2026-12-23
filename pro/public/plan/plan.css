@@ -367,42 +367,8 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .input-unit { position: relative; display: block; }
 .input-unit span { position: absolute; top: 50%; right: 16px; color: var(--label-2); font-size: 17px; transform: translateY(-50%); pointer-events: none; }
 
-/* ---- Confianza 2: niveles ---- */
+/* ---- Acento ---- */
 .accent { color: var(--accent); }
-.levels { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.level {
-  display: grid;
-  gap: 2px;
-  width: 100%;
-  height: 100%;
-  padding: 14px 16px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--label-2);
-  text-align: left;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 2px transparent;
-  transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
-}
-.level b { color: var(--label); font-weight: 600; }
-.level small { font-size: 13px; }
-.level.is-selected { background: var(--accent); color: rgba(10, 13, 9, .7); }
-.level.is-selected b { color: var(--accent-ink); }
-.level.is-yours { box-shadow: inset 0 0 0 2px var(--accent); }
-.level-hints { display: grid; }
-.level-hint[aria-hidden="true"] { visibility: hidden; }
-.level-hint { grid-area: 1 / 1; }
-.screen.level-comparison { padding-block: 18px 12px; animation: none; }
-.level-comparison.value h1 { margin-bottom: 12px; }
-.level-comparison .lead { margin: 0 0 16px; }
-@media (max-width: 440px) {
-  .level-comparison .level { padding: 10px 12px; }
-  .level-comparison .level-hint { padding: 10px 12px; }
-}
-.level-hint { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: var(--surface); }
-.level-hint p { margin: 0; color: var(--label); font-size: 15px; }
-.level-hint .text-button { margin: 8px 0 0; }
 
 /* ---- Tu plan: semana tipo ---- */
 .section-title { margin: 32px 0 12px; font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
@@ -424,6 +390,7 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .value h1 { margin-bottom: 32px; }
 .features { display: grid; gap: 28px; margin: 0; padding: 0; list-style: none; }
 .feature { display: grid; grid-template-columns: 44px 1fr; gap: 16px; align-items: start; }
+.feature > div:not(:has(p)) { align-self: center; }
 .feature-icon { display: grid; place-items: center; width: 44px; height: 44px; color: var(--accent); }
 .feature-icon svg { width: 34px; height: 34px; }
 .feature b { display: block; font-weight: 600; }
