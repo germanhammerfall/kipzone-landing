@@ -1319,6 +1319,16 @@ async function saveAccount(method, email, password) {
   }
 }
 
+// Reutiliza la misma descarga desde que se muestra el formulario.
+let clubPhoto;
+function prepareClubPhoto() {
+  if (!clubPhoto) {
+    clubPhoto = h('img', { class: 'club-photo', alt: '', decoding: 'async', src: 'assets/club-kipzone.webp' });
+    clubPhoto.onerror = () => { clubPhoto.hidden = true; };
+  }
+  return clubPhoto;
+}
+
 function renderWelcome() {
   const member = welcome;
   const first = member.name?.trim().split(/\s+/)[0];
@@ -1350,20 +1360,31 @@ function renderWelcome() {
       resend.disabled = false;
     }
   } }, 'Reenviar correo de verificación');
+  const photo = prepareClubPhoto();
+  const confetti = h('div', { class: 'confetti', hidden: true, 'aria-hidden': 'true' }, Array.from({ length: 64 }, () =>
+        h('i', { style: `left:${Math.random()*100}%;animation-delay:${Math.random()*1.1}s;animation-duration:${2+Math.random()*1.6}s` })));
+  // Espera a que el navegador pinte la foto sin bloquear el botón Continuar.
+  const celebrate = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (confetti.isConnected && photo.naturalWidth) confetti.hidden = false;
+  }));
+  if (photo.decode) photo.decode().then(celebrate, () => { photo.hidden = true; });
+  else if (photo.complete) celebrate();
+  else photo.addEventListener('load', celebrate, { once: true });
+
   return {
     className: 'value club',
     body: [
-      h('img', { class: 'club-photo', src: 'assets/club-kipzone.jpg', alt: '' }),
+      photo,
       header('Club KipZone', `¡Te damos la bienvenida${first ? ', ' + first : ''}!`),
       message, member.verification && resend,
-      h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: 64 }, () =>
-        h('i', { style: `left:${Math.random()*100}%;animation-delay:${Math.random()*1.1}s;animation-duration:${2+Math.random()*1.6}s` }))),
+      confetti,
     ],
     cta: { label: 'Continuar', onClick: () => { welcome = null; if (member.finishPlan) go('loading'); else next(); } },
   };
 }
 
 function renderAccount() {
+  prepareClubPhoto();
   const name = h('input', { class: 'input', id: 'nombre', autocomplete: 'name', required: true, maxlength: 80, placeholder: 'Tu nombre', value: accountName, oninput: e => { accountName = e.target.value; name.setCustomValidity(''); } });
   const blocked = inAppBrowser();
   const email = h('input', { class: 'input', id: 'correo', required: true, type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'tu@correo.com', value: accountEmail, oninput: (e) => { accountEmail = e.target.value; } });
