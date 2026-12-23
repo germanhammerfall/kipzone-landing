@@ -107,6 +107,7 @@ function load() {
         utm: saved.utm || {},
         reachedPaywall: !!saved.reachedPaywall,
         account: saved.account || null,
+        deferred: saved.deferred === true,
       };
     }
   } catch (_) {
@@ -135,6 +136,7 @@ function save() {
       utm: state.utm,
       reachedPaywall: state.reachedPaywall,
       account: state.account,
+      deferred: Boolean(state.deferred),
     }));
   } catch (_) {
     // Si no se puede guardar, el embudo sigue funcionando igual.
@@ -157,6 +159,7 @@ function send(extra = {}, now = false) {
 }
 
 function forget() {
+  state.deferred = false;
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch (_) {
@@ -576,7 +579,7 @@ const SCREENS = [
   },
 
   // ---- Cuenta obligatoria después de las primeras preguntas ----
-  { id: 'account', kind: 'account', when: () => !accountUid, render: renderAccount },
+  { id: 'account', kind: 'account', when: () => !accountUid && !state.deferred, render: renderAccount },
   { id: 'welcome', kind: 'account', when: () => Boolean(welcome), render: renderWelcome },
 
   // ---- Confianza 2: tu nivel ----
@@ -980,6 +983,7 @@ const SCREENS = [
     },
   },
 
+  { id: 'finishAccount', kind: 'account', when: () => !accountUid && state.deferred, render: renderAccount },
   {
     id: 'loading',
     kind: 'loading',
@@ -1290,6 +1294,8 @@ async function saveAccount(method, email, password) {
     accountUid = account.uid;
     track('embudo_cuenta_creada', { metodo: account.provider, existente: account.existing });
     accountBusy = false;
+    account.finishPlan = state.step === 'finishAccount';
+    state.deferred = false;
     welcome = account;
     resendAfter = account.verification ? Date.now() + 30000 : 0;
     go('welcome');
@@ -1301,9 +1307,11 @@ async function saveAccount(method, email, password) {
         ? `No pudimos entrar con ${PROVIDER_NAMES[method]}. Prueba con otro método.`
         : ACCOUNT_ERRORS[code] || 'No pudimos guardar tu plan. Vuelve a intentarlo en un momento.';
       accountResetOffer = method === 'email' && ['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(code);
-      if (accountResetOffer && !login) {
+      if (accountResetOffer) {
         login = true;
-        accountError = 'No pudimos entrar con esos datos. Si ya tienes cuenta, usa tu contraseña de KipZone o el método con el que te registraste. Para crear otra cuenta, usa otro correo.';
+        accountError = state.step === 'account'
+          ? 'No pudimos iniciar sesión. Puedes seguir respondiendo y entrar al final para ver tu plan.'
+          : 'Usa tu contraseña de KipZone, recupérala o entra con el método que usaste al registrarte.';
       }
       track('embudo_cuenta_error', { codigo: code || 'desconocido', metodo: method });
     }
@@ -1351,7 +1359,7 @@ function renderWelcome() {
       h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: 64 }, () =>
         h('i', { style: `left:${Math.random()*100}%;animation-delay:${Math.random()*1.1}s;animation-duration:${2+Math.random()*1.6}s` }))),
     ],
-    cta: { label: 'Continuar', onClick: () => { welcome = null; next(); } },
+    cta: { label: 'Continuar', onClick: () => { welcome = null; if (member.finishPlan) go('loading'); else next(); } },
   };
 }
 
@@ -1373,8 +1381,18 @@ function renderAccount() {
   };
   return {
     className: 'value account-screen',
+    cta: state.step === 'account' && accountResetOffer && !accountBusy ? {
+      label: 'Continuar con el cuestionario',
+      onClick: () => {
+        state.deferred = true;
+        accountResetOffer = false;
+        track('embudo_acceso_aplazado');
+        next();
+      },
+    } : null,
     body: [
-      header('Tu cuenta', login ? 'Inicia sesión' : 'Únete al club KipZone'),
+      header('Tu cuenta', login ? 'Inicia sesión' : 'Únete al club KipZone',
+        state.step === 'finishAccount' ? 'Ya respondiste las preguntas. Entra o crea tu cuenta para ver tu plan.' : ''),
       h('form', { class: 'account-form', onsubmit: submit },
         !login && h('label', { class: 'field', for: 'nombre' }, h('span', {}, 'Nombre'), name),
         h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo electrónico'), email),
@@ -1678,9 +1696,10 @@ function render() {
     return paint({ kind: 'value', id: 'saved' }, renderSavedAnswers());
   }
   // También protege las respuestas guardadas antes del registro obligatorio.
-  if (!accountUid && SCREENS.findIndex(s => s.id === state.step) > SCREENS.findIndex(s => s.id === 'account')) {
-    state.step = 'account';
-    history.replaceState({ step: 'account' }, '', '#account');
+  const gate = state.deferred ? 'finishAccount' : 'account';
+  if (!accountUid && SCREENS.findIndex(s => s.id === state.step) > SCREENS.findIndex(s => s.id === gate)) {
+    state.step = gate;
+    history.replaceState({ step: gate }, '', '#' + gate);
   }
   const screen = current();
   paint(screen, screen.render());
@@ -1737,6 +1756,6 @@ if (state.account) {
       state.account = null;
       save();
     }
-    if (state.step === 'account' && accountUid) next();
+    if (['account', 'finishAccount'].includes(state.step) && accountUid) next();
   });
 }
