@@ -2,6 +2,18 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <script>
+    // Las respuestas anteriores solo se pueden consultar en su dominio de origen.
+    const params = new URLSearchParams(location.search);
+    if (params.get('ver') !== 'respuestas' || params.get('compra') === 'ok') {
+      const target = new URL('https://pro.kipzone.run/plan/#cover');
+      for (const [key, value] of params) {
+        if (/^utm_[a-z_]+$|^(fbclid|gclid)$/i.test(key)) target.searchParams.set(key, value);
+      }
+      if (params.get('compra') === 'ok') target.searchParams.set('compra', 'ok');
+      location.replace(target.href);
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Tu plan de running con el método noruego, a tu medida. Responde y empieza con KipZone.">
@@ -15,7 +27,7 @@
     gtag('js', new Date());
     gtag('config', 'G-Z2Y44F3DS3');
   </script>
-  <link rel="canonical" href="https://kipzone.run/plan/">
+  <link rel="canonical" href="https://pro.kipzone.run/plan/">
   <meta property="og:title" content="Comienza tu viaje · KipZone">
   <meta property="og:description" content="Tu plan con el método noruego, a tu medida.">
   <meta property="og:image" content="https://kipzone.run/assets/metodo-noruego-meta.webp">
@@ -45,7 +57,7 @@
     </header>
 
     <main class="screen" data-screen tabindex="-1">
-      <noscript><p class="lead">Para responder necesitas activar JavaScript. También puedes <a href="/#descargar">descargar KipZone</a>.</p></noscript>
+      <noscript><p class="lead">Para responder necesitas activar JavaScript. <a href="https://pro.kipzone.run/plan/">Ir a KipZone Pro</a>. También puedes <a href="/#descargar">descargar KipZone</a>.</p></noscript>
     </main>
 
     <footer class="actions" data-actions hidden></footer>

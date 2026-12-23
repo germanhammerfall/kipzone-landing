@@ -13,10 +13,11 @@ rankings, arenas, Social Runs ni el arte «Street Run», porque Paddle revisa
 este dominio y rechazó la versión que los mostraba (2026-12-19).
 
 Las demás páginas sí son copia de `kipzone.run`: `/precios/`, `/suscripcion-web/`,
-`/terms/`, `/privacy/`, `/reembolsos/`, `/delete-account/` y `/plan/`. Si cambias
+`/terms/`, `/privacy/`, `/reembolsos/`, `/delete-account/`. Si cambias
 una de ellas en la raíz del repo, cópiala también aquí. El sitio principal no
 publica esta carpeta (`.assetsignore`).
 
+- El embudo se mantiene en `pro/public/plan/`. La ruta principal `/plan/` redirige a PRO salvo para consultar respuestas locales antiguas. No sobrescribir el embudo con la copia antigua.
 - `plan/plan.js` dice «KipZone Pro» y «Mi entrenamiento» (no «Coaching»), vuelve
   a `pro.kipzone.run/plan/?compra=ok` y usa `plan/firebase-config.js`.
 

@@ -1,3 +1,13 @@
+// Conserva la atribución de la campaña sin enviar otros datos de la URL.
+const campaignParams = new URLSearchParams(window.location.search);
+for (const link of document.querySelectorAll('a.training-cta[href^="https://pro.kipzone.run/plan/"]')) {
+  const planUrl = new URL(link.href);
+  for (const [key, value] of campaignParams) {
+    if (/^utm_[a-z_]+$|^(fbclid|gclid)$/i.test(key)) planUrl.searchParams.set(key, value);
+  }
+  link.href = planUrl.href;
+}
+
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const scenes = Array.from(document.querySelectorAll('[data-scroll-scene]'));
 const trainingCopy = document.querySelector('.training-copy');
