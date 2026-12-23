@@ -550,8 +550,9 @@ const SCREENS = [
     render: () => ({
       body: [
         header('Tu nivel', '¿Cómo describes tu nivel?'),
-        list(LEVELS.map((l) => row({ ...l, checked: state.answers.experience === l.value, onClick: () => choose((a) => { a.experience = l.value; }) }))),
+        list(LEVELS.map((l) => row({ ...l, checked: state.answers.experience === l.value, onClick: () => set((a) => { a.experience = l.value; }) }))),
       ],
+      cta: { label: 'Continuar', onClick: next, disabled: !done.level() },
     }),
   },
 
