@@ -34,3 +34,7 @@ Cobro web con Polar:
    `?reference_id={uid}`.
 4. Polar → Settings → Webhooks: apuntar a la función `polarWebhook` (repo kipzone-app),
    que activa «Kipzone Pro» en RevenueCat para el UID que llega en `reference_id`.
+
+## Pendiente
+
+- Códigos de referido en la bienvenida del club. Definir validación y beneficios antes de habilitarlos.

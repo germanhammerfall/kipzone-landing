@@ -329,7 +329,6 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .account-form .cta { margin-top: 16px; }
 .account-error { margin: 14px 0 0; color: var(--danger); font-size: 14px; }
 .account-hint { margin: 0 0 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface); color: var(--label); font-size: 14px; }
-.skip-button { display: block; margin: 20px auto 0; color: var(--label-2); font-weight: 400; }
 
 /* Campo con unidad (km) */
 .input-unit { position: relative; display: block; }
@@ -546,7 +545,6 @@ h1 + .field-label { margin-top: 24px; }
 .account-buttons { display: grid; gap: 10px; }
 .apple-button { gap: 10px; background: #fff; color: #000; }
 .apple-button svg { width: 20px; height: 20px; }
-.account-buttons + .account-form { margin-top: 8px; }
 .plan-card { margin: 0 0 16px; padding: 18px; border: 1.2px solid rgba(212, 245, 0, .5); border-radius: 20px; background: linear-gradient(135deg, #1b240a, #111310); box-shadow: 0 0 26px rgba(212, 245, 0, .14); }
 .plan-card-title { margin: 0 0 10px; font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
 .plan-card-title span { color: var(--accent); }
@@ -554,3 +552,23 @@ h1 + .field-label { margin-top: 24px; }
 .plan-card li { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .plan-card li svg { flex: 0 0 auto; width: 19px; height: 19px; color: var(--accent); }
 
+
+.account-screen h1 { margin-bottom: 8px; }
+.account-screen .input { font-size: 17px; font-weight: 500; }
+.account-screen .account-buttons { margin-top: 12px; }
+.club { text-align: center; overflow-wrap: anywhere; }
+.club-photo {
+  width: 100%; height: clamp(140px, 30svh, 290px); object-fit: cover;
+  object-position: center 35%; border-radius: 24px; margin-bottom: 24px;
+  mask-image: linear-gradient(black 65%, transparent);
+}
+.club h1 { margin-bottom: 18px; }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.confetti i { position: absolute; top: -20px; width: 7px; height: 15px; background: #daff00; animation: fall linear both; }
+.confetti i:nth-child(3n) { background: white; }
+.confetti i:nth-child(4n) { background: #55ebc1; border-radius: 50%; }
+@keyframes fall {
+  from { transform: translate(-18px,0) rotate(30deg); }
+  to { transform: translate(24px,110vh) rotate(750deg) rotateY(720deg); }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }

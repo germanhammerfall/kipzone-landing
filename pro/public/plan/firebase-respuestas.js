@@ -162,7 +162,7 @@ export async function currentAccount() {
 
 // method: 'apple' | 'google' | 'email'. Devuelve { uid, email, provider, existing }.
 // Los errores llevan .code de Firebase para mostrar un mensaje claro.
-export async function createAccount({ method, email, password }) {
+export async function createAccount({ method, email, password, name, login }) {
   const { auth, authSdk } = await loadSdk();
   const user = auth.currentUser;
   let existing = false;
@@ -192,6 +192,9 @@ export async function createAccount({ method, email, password }) {
       await authSdk.signInWithCredential(auth, credential);
       existing = true;
     }
+  } else if (login) {
+    await authSdk.signInWithEmailAndPassword(auth, email, password);
+    existing = true;
   } else {
     const credential = authSdk.EmailAuthProvider.credential(email, password);
     try {
@@ -211,7 +214,32 @@ export async function createAccount({ method, email, password }) {
     window.clearTimeout(timer);
     await flush();
   }
-  return { ...accountOf(auth.currentUser), existing };
+  const member = auth.currentUser;
+  let verification = '';
+  if (method === 'email' && !existing) {
+    try {
+      await authSdk.updateProfile(member, { displayName: name });
+    } catch {
+      // La cuenta ya existe. No interrumpir la verificación por el perfil.
+    }
+    if (!member.emailVerified) {
+      try {
+        await sendVerification(member.uid);
+        verification = 'sent';
+      } catch {
+        verification = 'failed';
+      }
+    }
+  }
+  return { ...accountOf(member), existing, name: member.displayName || (!existing && name), verification };
+}
+
+export async function sendVerification(uid) {
+  const { auth, authSdk } = await loadSdk();
+  const user = auth.currentUser;
+  if (!user || user.uid !== uid || user.isAnonymous) throw new Error('Sesión inválida');
+  auth.languageCode = 'es';
+  await authSdk.sendEmailVerification(user);
 }
 
 // Correo para recuperar la contraseña.

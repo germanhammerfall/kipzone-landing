@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=1';
-import { sendAnswers, createAccount, currentAccount, resetPassword } from './firebase-respuestas.js?v=5';
+import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=6';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -575,8 +575,9 @@ const SCREENS = [
     },
   },
 
-  // ---- Cuenta (como Runna: después de las primeras preguntas) ----
-  { id: 'account', kind: 'account', when: () => !state.account, render: () => renderAccount('early') },
+  // ---- Cuenta obligatoria después de las primeras preguntas ----
+  { id: 'account', kind: 'account', when: () => !accountUid, render: renderAccount },
+  { id: 'welcome', kind: 'account', when: () => Boolean(welcome), render: renderWelcome },
 
   // ---- Confianza 2: tu nivel ----
   {
@@ -997,7 +998,6 @@ const SCREENS = [
   },
 
   { id: 'summary', kind: 'summary', render: renderPlan },
-  { id: 'save', kind: 'account', when: () => !state.account, render: () => renderAccount('late') },
   { id: 'paywall', kind: 'paywall', render: renderPaywall },
 ];
 
@@ -1242,7 +1242,7 @@ function renderPlan() {
   };
 }
 
-// ---- Cuenta: como Runna, con Apple, Google o correo ----
+// ---- Cuenta con correo, Apple o Google ----
 // Navegadores dentro de Instagram o Facebook: Google y Apple no dejan entrar
 // desde ahí.
 const inAppBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok/i.test(navigator.userAgent || '');
@@ -1252,9 +1252,9 @@ const ACCOUNT_ERRORS = {
   'auth/invalid-email': 'Revisa el correo: parece que está mal escrito.',
   'auth/missing-password': 'Escribe una contraseña de al menos 6 caracteres.',
   'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
-  'auth/wrong-password': 'Ese correo ya tiene cuenta en KipZone y la contraseña no coincide.',
-  'auth/invalid-credential': 'Ese correo ya tiene cuenta en KipZone y la contraseña no coincide.',
-  'auth/invalid-login-credentials': 'Ese correo ya tiene cuenta en KipZone y la contraseña no coincide.',
+  'auth/wrong-password': 'Revisa el correo y la contraseña e inténtalo otra vez.',
+  'auth/invalid-credential': 'Revisa el correo y la contraseña e inténtalo otra vez.',
+  'auth/invalid-login-credentials': 'Revisa el correo y la contraseña e inténtalo otra vez.',
   'auth/too-many-requests': 'Demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.',
   'auth/network-request-failed': 'No hay conexión. Revisa tu internet y vuelve a intentarlo.',
   'auth/operation-not-allowed': 'Este método todavía no está activado. Prueba con otro.',
@@ -1267,7 +1267,10 @@ let accountBusy = false;
 let accountError = '';
 let accountResetOffer = false;
 let accountEmail = '';
-let showEmail = false;
+let accountName = '';
+let login = false;
+let welcome = null;
+let resendAfter = 0;
 
 function accountLabel(account) {
   if (!account) return '';
@@ -1282,13 +1285,14 @@ async function saveAccount(method, email, password) {
   accountResetOffer = false;
   render();
   try {
-    const account = await createAccount({ method, email, password });
+    const account = await createAccount({ method, email, password, name: method === 'email' ? accountName : '', login });
     state.account = { email: account.email, provider: account.provider };
     accountUid = account.uid;
     track('embudo_cuenta_creada', { metodo: account.provider, existente: account.existing });
     accountBusy = false;
-    save();
-    next();
+    welcome = account;
+    resendAfter = account.verification === 'sent' ? Date.now() + 30000 : 0;
+    go('welcome');
   } catch (error) {
     accountBusy = false;
     const code = error && error.code;
@@ -1303,33 +1307,67 @@ async function saveAccount(method, email, password) {
   }
 }
 
-function renderAccount(when) {
-  const goal = goalOf();
-  const early = when === 'early';
+function renderWelcome() {
+  const member = welcome;
+  const first = member.name?.trim().split(/\s+/)[0];
+  const message = h('p', { class: 'lead', role: 'status' },
+    member.verification === 'failed' ? 'No pudimos enviar el correo de verificación. Inténtalo de nuevo.'
+      : member.verification ? `Enviamos un enlace a ${member.email}. Ábrelo para verificar tu correo. Puedes seguir con tu plan mientras tanto.`
+      : 'Tu cuenta está lista. Sigamos preparando tu plan de entrenamiento.');
+  const resend = h('button', { class: 'text-button', type: 'button', onclick: async () => {
+    if (Date.now() < resendAfter) {
+      message.textContent = 'Revisa tu bandeja de entrada y la carpeta de spam. Espera 30 segundos antes de volver a pedir el enlace.';
+      return;
+    }
+    resend.disabled = true;
+    try {
+      await sendVerification(member.uid);
+      resendAfter = Date.now() + 30000;
+      message.textContent = `Enviamos otro enlace a ${member.email}.`;
+    } catch {
+      message.textContent = 'No pudimos reenviar el correo. Espera un momento y vuelve a intentarlo.';
+    } finally {
+      resend.disabled = false;
+    }
+  } }, 'Reenviar correo de verificación');
+  return {
+    className: 'value club',
+    body: [
+      h('img', { class: 'club-photo', src: 'assets/corredores.webp?v=1', alt: '' }),
+      header('Club KipZone', `¡Te damos la bienvenida${first ? ', ' + first : ''}!`),
+      message, member.verification && resend,
+      h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: 64 }, () =>
+        h('i', { style: `left:${Math.random()*100}%;animation-delay:${Math.random()*1.1}s;animation-duration:${2+Math.random()*1.6}s` }))),
+    ],
+    cta: { label: 'Continuar', onClick: () => { welcome = null; next(); } },
+  };
+}
+
+function renderAccount() {
+  const name = h('input', { class: 'input', id: 'nombre', autocomplete: 'name', required: true, maxlength: 80, placeholder: 'Tu nombre', value: accountName, oninput: e => { accountName = e.target.value; name.setCustomValidity(''); } });
   const blocked = inAppBrowser();
-  const email = h('input', { class: 'input', id: 'correo', type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'tu@correo.com', value: accountEmail, oninput: (e) => { accountEmail = e.target.value; } });
-  const password = h('input', { class: 'input', id: 'clave', type: 'password', autocomplete: 'new-password', placeholder: 'Al menos 6 caracteres', minlength: '6' });
+  const email = h('input', { class: 'input', id: 'correo', required: true, type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'tu@correo.com', value: accountEmail, oninput: (e) => { accountEmail = e.target.value; } });
+  const password = h('input', { class: 'input', id: 'clave', type: 'password', required: true, autocomplete: login ? 'current-password' : 'new-password', placeholder: 'Al menos 6 caracteres', minlength: '6' });
   const submit = (e) => {
     e.preventDefault();
+    accountName = name.value.trim();
+    if (!login && !accountName) {
+      name.setCustomValidity('Escribe tu nombre.');
+      name.reportValidity();
+      return;
+    }
     accountEmail = email.value.trim();
     saveAccount('email', accountEmail, password.value);
   };
   return {
     className: 'value account-screen',
     body: [
-      early
-        ? header('Tu cuenta', 'Guarda tu progreso.', 'Crea tu cuenta de KipZone. Entras a la app con ella y tu plan te estará esperando.')
-        : header('Guarda tu plan', goal ? `Guarda tu plan de ${goal.short}.` : 'Guarda tu plan.', 'Crea tu cuenta de KipZone. Entras a la app con ella y tu plan te estará esperando.'),
-      blocked
-        ? h('p', { class: 'note account-hint' }, 'Para usar Apple o Google, abre esta página en Safari o Chrome (menú ··· → «Abrir en el navegador»). O usa tu correo aquí abajo.')
-        : h('div', { class: 'account-buttons' },
-          h('button', { type: 'button', class: 'cta apple-button', disabled: accountBusy, onclick: () => saveAccount('apple') }, svg('apple'), 'Continuar con Apple'),
-          h('button', { type: 'button', class: 'cta cta-secondary google-button', disabled: accountBusy, onclick: () => saveAccount('google') }, svg('google'), 'Continuar con Google'),
-          !showEmail && h('button', { type: 'button', class: 'cta cta-secondary', disabled: accountBusy, onclick: () => { showEmail = true; render(); document.getElementById('correo')?.focus(); } }, 'Continuar con correo')),
-      (blocked || showEmail) && h('form', { class: 'account-form', onsubmit: submit, novalidate: true },
-        h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo'), email),
+      header('Tu cuenta', login ? 'Inicia sesión' : 'Únete al club KipZone'),
+      h('form', { class: 'account-form', onsubmit: submit },
+        !login && h('label', { class: 'field', for: 'nombre' }, h('span', {}, 'Nombre'), name),
+        h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo electrónico'), email),
         h('label', { class: 'field', for: 'clave' }, h('span', {}, 'Contraseña'), password),
-        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : 'Continuar')),
+        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : login ? 'Iniciar sesión' : 'Crear cuenta')),
       accountError && h('p', { class: 'note account-error', role: 'alert' }, accountError),
       accountResetOffer && h('button', {
         type: 'button',
@@ -1345,8 +1383,17 @@ function renderAccount(when) {
           render();
         },
       }, 'Olvidé mi contraseña'),
-      h('p', { class: 'note' }, 'Si ya tienes cuenta en KipZone, usa la misma.'),
-      h('button', { type: 'button', class: 'text-button skip-button', onclick: early ? next : () => go('paywall') }, early ? 'Ahora no' : 'Ahora no, solo quiero descargar la app'),
+      h('button', { type: 'button', class: 'text-button', disabled: accountBusy, onclick: () => {
+        login = !login;
+        accountError = '';
+        accountResetOffer = false;
+        render();
+      } }, login ? 'Crear una cuenta' : 'Ya tengo cuenta · Iniciar sesión'),
+      blocked
+        ? h('p', { class: 'note account-hint' }, 'Para usar Apple o Google, abre esta página en Safari o Chrome (menú ··· → «Abrir en el navegador»). O usa tu correo arriba.')
+        : h('div', { class: 'account-buttons' },
+          h('button', { type: 'button', class: 'cta apple-button', disabled: accountBusy, onclick: () => saveAccount('apple') }, svg('apple'), 'Continuar con Apple'),
+          h('button', { type: 'button', class: 'cta cta-secondary google-button', disabled: accountBusy, onclick: () => saveAccount('google') }, svg('google'), 'Continuar con Google')),
     ],
   };
 }
@@ -1559,7 +1606,7 @@ const done = {
 function resumeStep() {
   const pending = questions().find((q) => !done[q.id]());
   if (pending) return pending.id;
-  return ['summary', 'save', 'paywall'].includes(savedStep) && active().some((s) => s.id === savedStep) ? savedStep : 'summary';
+  return ['summary', 'paywall'].includes(savedStep) && active().some((s) => s.id === savedStep) ? savedStep : 'summary';
 }
 
 // La siguiente pantalla activa después de la actual (aunque la actual se
@@ -1580,7 +1627,7 @@ function go(id) {
   window.clearTimeout(advanceTimer);
   levelTapped = null;
   goingBack = false;
-  showEmail = false;
+
   accountError = '';
   state.step = id;
   save();
@@ -1617,6 +1664,11 @@ function render() {
   }
   if (new URLSearchParams(window.location.search).get('ver') === 'respuestas') {
     return paint({ kind: 'value', id: 'saved' }, renderSavedAnswers());
+  }
+  // También protege las respuestas guardadas antes del registro obligatorio.
+  if (!accountUid && SCREENS.findIndex(s => s.id === state.step) > SCREENS.findIndex(s => s.id === 'account')) {
+    state.step = 'account';
+    history.replaceState({ step: 'account' }, '', '#account');
   }
   const screen = current();
   paint(screen, screen.render());
@@ -1673,6 +1725,6 @@ if (state.account) {
       state.account = null;
       save();
     }
-    if (['save', 'paywall'].includes(state.step)) render();
+    if (state.step === 'account' && accountUid) next();
   });
 }
