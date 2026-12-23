@@ -21,9 +21,13 @@ publica esta carpeta (`.assetsignore`).
 - `plan/plan.js` dice «KipZone Pro» y «Mi entrenamiento» (no «Coaching»), vuelve
   a `pro.kipzone.run/plan/?compra=ok` y usa `plan/firebase-config.js`.
 
-- Dentro de Instagram, Facebook o TikTok, Google bloquea su acceso: ahí la cuenta
-  se crea solo con el correo (`quick` en `plan/firebase-respuestas.js`) y Firebase
-  envía el correo de restablecer contraseña para que la persona cree la suya.
+- Dentro de Instagram, Facebook o TikTok la cuenta se crea solo con el correo
+  (`quick` en `plan/firebase-respuestas.js`) y Firebase envía el correo de
+  restablecer contraseña para que la persona cree la suya.
+- Ahí «Continuar con Apple» y «Continuar con Google» van y vuelven por la página
+  de cada uno (`startAccess` en `plan/plan.js`). Están ocultos: se ven con
+  `/plan/?google=1` hasta poner `ACCESO_EN_INSTAGRAM = true`. `worker.js` solo
+  recibe la vuelta de Apple en `/plan/apple/`.
 
 ## Publicar
 
