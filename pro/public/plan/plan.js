@@ -163,6 +163,8 @@ function forget() {
   accountUid = null;
   accountName = '';
   accountEmail = '';
+  restoring = false;
+  state.account = null;
   switchingAccount = false;
   resumeAfterLogin = null;
   accountResetOffer = false;
@@ -1372,6 +1374,7 @@ const PROVIDER_NAMES = { apple: 'Apple', google: 'Google' };
 let accountBusy = false;
 let accountError = '';
 let accountResetOffer = false;
+let accessMessage = ''; // por qué se pide entrar al final
 let accountEmail = '';
 let accountName = '';
 let login = false;
@@ -1408,7 +1411,6 @@ async function saveAccount(method, email, password) {
   render();
   try {
     const account = await createAccount({ method, email, password, name: method === 'email' ? accountName : '', login });
-    restoredAccount = account;
     switchingAccount = false;
     state.account = { email: account.email, provider: account.provider, needsPassword: account.needsPassword };
     accountUid = account.uid;
@@ -1436,9 +1438,15 @@ async function saveAccount(method, email, password) {
       if (method === 'quick' && code === 'auth/email-already-in-use') {
         login = true;
         accountResetOffer = true;
-        accountError = state.step === 'account' && !accountUid
-          ? 'Ese correo ya tiene cuenta en KipZone. Entra con tu contraseña, o sigue respondiendo y entra al final.'
-          : 'Ese correo ya tiene cuenta en KipZone. Entra con tu contraseña o pide un enlace para crearla.';
+        accountError = 'Ese correo ya tiene cuenta en KipZone. Entra con tu contraseña o pide un enlace para crearla.';
+        // A mitad del cuestionario no se frena: sigue y entra al final.
+        if (state.step === 'account' && !accountUid) {
+          accessMessage = accountError;
+          track('embudo_cuenta_error', { codigo: code, metodo: method });
+          state.deferred = true;
+          continueAfterAccess();
+          return;
+        }
       }
       track('embudo_cuenta_error', { codigo: code || 'desconocido', metodo: method });
     }
@@ -1524,38 +1532,9 @@ function continueAfterAccess() {
 }
 
 function renderAccount() {
-  if (restoredAccount && !switchingAccount && !accountBusy) {
-    return {
-      className: 'value account-screen',
-      body: [
-        header('Tu cuenta', 'Inicia sesión', `Puedes seguir con ${accountLabel(restoredAccount)}.`),
-        h('button', { type: 'button', class: 'text-button', onclick: () => {
-          switchingAccount = true;
-          login = true;
-          accountEmail = '';
-          render();
-        } }, 'Usar otra cuenta'),
-      ],
-      cta: { label: 'Continuar con mi cuenta', onClick: async (event) => {
-        event.currentTarget.disabled = true;
-        const session = await currentAccount();
-        if (state.step !== 'account' || switchingAccount) return;
-        if (!session || session.uid !== restoredAccount.uid) {
-          restoredAccount = null;
-          login = true;
-          accountError = 'Tu sesión cambió. Vuelve a iniciar sesión para continuar.';
-          render();
-          return;
-        }
-        accountUid = session.uid;
-        state.account = {
-          email: restoredAccount.email,
-          provider: restoredAccount.provider,
-          needsPassword: state.account?.email === restoredAccount.email && !!state.account.needsPassword,
-        };
-        continueAfterAccess();
-      } },
-    };
+  // Volvió con la sesión guardada: se recupera sola y sigue, sin preguntar.
+  if (restoring && !switchingAccount) {
+    return { className: 'value account-screen', body: header('Tu plan', 'Recuperando tu plan…') };
   }
   prepareClubPhoto();
   const name = h('input', { class: 'input', id: 'nombre', autocomplete: 'name', required: true, maxlength: 80, placeholder: 'Tu nombre', value: accountName, oninput: e => { accountName = e.target.value; name.setCustomValidity(''); } });
@@ -1592,7 +1571,7 @@ function renderAccount() {
     } : null,
     body: [
       header('Tu cuenta', login ? 'Inicia sesión' : quick ? '¿Dónde guardamos tu plan?' : 'Únete al club KipZone',
-        quick ? 'Escribe tu correo y sigue. Sin contraseña por ahora: la creas después, desde tu correo.' : state.step === 'finishAccount' ? 'Ya respondiste las preguntas. Entra o crea tu cuenta para ver tu plan.' : ''),
+        quick ? 'Escribe tu correo y sigue. Sin contraseña por ahora: la creas después, desde tu correo.' : state.step === 'finishAccount' ? accessMessage || 'Ya respondiste las preguntas. Entra o crea tu cuenta para ver tu plan.' : ''),
       h('form', { class: 'account-form', onsubmit: submit },
         !login && !quick && h('label', { class: 'field', for: 'nombre' }, h('span', {}, 'Nombre'), name),
         h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo electrónico'), email),
@@ -1614,7 +1593,8 @@ function renderAccount() {
           render();
         },
       }, blocked ? 'Enviarme un enlace para crear mi contraseña' : 'Olvidé mi contraseña'),
-      h('button', { type: 'button', class: 'text-button', disabled: accountBusy, onclick: () => {
+      // Con «solo correo» no se ofrece entrar: es para gente nueva.
+      !quick && h('button', { type: 'button', class: 'text-button', disabled: accountBusy, onclick: () => {
         login = !login;
         accountError = '';
         accountResetOffer = false;
@@ -1713,7 +1693,7 @@ function renderPaywall() {
           h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ` y entra con ${accountLabel(state.account)}.`)),
           h('li', {}, h('span', {}, h('b', {}, 'Abre Mi entrenamiento'), ': tu plan y tu Pro ya están ahí.'))),
         passwordNote(),
-        state.account?.needsPassword && h('button', { type: 'button', class: 'text-button', onclick: () => correctEmail('paywall') }, 'Corregir mi correo'),
+        h('button', { type: 'button', class: 'text-button', onclick: () => correctEmail('paywall') }, state.account?.needsPassword ? 'Corregir mi correo' : 'Usar otra cuenta'),
         answersSummary(),
         h('button', { type: 'button', class: 'text-button', onclick: () => { payInApp = true; render(); } }, 'Prefiero pagar dentro de la app'),
       ],
@@ -1804,7 +1784,7 @@ let state = load();
 lastAnswersJson = JSON.stringify(state.answers);
 let accountUid = null;
 let resumeAfterLogin = null;
-let restoredAccount = null;
+let restoring = false; // recuperando la cuenta guardada en este navegador
 let switchingAccount = false;
 if (!Object.keys(state.utm).length) state.utm = readUtm();
 let goingBack = false;
@@ -1903,7 +1883,6 @@ window.addEventListener('popstate', (event) => {
   }
   if (id === 'cover') {
     resumeAfterLogin = null;
-    accountUid = null;
     state.deferred = false;
     switchingAccount = false;
     accountResetOffer = false;
@@ -1986,15 +1965,26 @@ render();
 
 // Si ya creó su cuenta antes, recupera su ID (para el pago web).
 if (state.account) {
+  restoring = true;
   currentAccount().then((account) => {
+    if (!restoring) return;
+    restoring = false;
     if (accountUid || accountBusy || switchingAccount) return;
+    const waiting = ['account', 'finishAccount'].includes(state.step);
     if (account) {
-      restoredAccount = account;
+      accountUid = account.uid;
+      state.account = {
+        email: account.email,
+        provider: account.provider,
+        needsPassword: state.account?.email === account.email && !!state.account.needsPassword,
+      };
+      save();
+      if (waiting) continueAfterAccess();
     } else {
       // La sesión se cerró en este navegador: hay que volver a guardar.
       state.account = null;
       save();
+      if (waiting) render();
     }
-    if (state.step === 'account' && restoredAccount && !accountEmail && !accountName && !login) render();
   });
 }
