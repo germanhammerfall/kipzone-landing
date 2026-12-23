@@ -10,6 +10,7 @@ import { sendAnswers, createAccount, currentAccount, sendVerification, resetPass
 // No pongas números ni frases que no sean reales.
 // Ejemplo de número:      { value: '1.200', label: 'corredores en Santiago' }
 // Ejemplo de testimonio:  { quote: 'Texto exacto', name: 'Nombre A.', detail: 'Corre 10K' }
+// photo (opcional): solo la foto real de esa persona y con su permiso.
 const PROOF = {
   stats: [],
   testimonials: [
@@ -886,7 +887,7 @@ const SCREENS = [
           header('Comunidad KipZone', PROOF.testimonials.length ? 'Lo que dicen quienes ya entrenan con KipZone.' : 'Corredores que ya salen a conquistar.'),
           PROOF.stats.length > 0 && h('div', { class: 'stats-row' }, PROOF.stats.map((s) => h('div', { class: 'metric is-accent' }, h('b', {}, s.value), h('span', {}, s.label)))),
           PROOF.testimonials.length > 0 && h('ul', { class: 'testimonials' }, PROOF.testimonials.map((t) =>
-            h('li', { class: 'testimonial' }, h('blockquote', {}, `«${t.quote}»`), h('footer', {}, t.name, t.detail ? ` · ${t.detail}` : '')))),
+            h('li', { class: 'testimonial' }, h('blockquote', {}, `«${t.quote}»`), h('footer', {}, t.photo && h('img', { src: t.photo, width: 44, height: 44, alt: '' }), h('span', {}, t.name, t.detail ? ` · ${t.detail}` : ''))))),
           empty && [
             h('div', { class: 'placeholder', role: 'note' }, h('b', {}, 'Espacio para números reales'), h('p', {}, 'Ej.: corredores activos o kilómetros conquistados. Se completa en PROOF.stats, en plan/plan.js.')),
             h('div', { class: 'placeholder', role: 'note' }, h('b', {}, 'Espacio para testimonios reales'), h('p', {}, 'Frases textuales de usuarios, con su permiso. Se completa en PROOF.testimonials, en plan/plan.js.')),
@@ -1685,16 +1686,11 @@ function renderPaywall() {
       className: 'paywall',
       body: [
         h('span', { class: 'pro-badge' }, 'KipZone Pro'),
-        h('h1', { id: 'titulo' }, 'Activa KipZone Pro y empieza hoy.'),
+        h('h1', { id: 'titulo' }, goal ? `Tus ${goal.short} empiezan hoy.` : 'Tu plan empieza hoy.'),
         h('p', { class: 'lead' }, goal ? `Tu plan de ${goal.short} queda activo en la app apenas pagues.` : 'Tu plan queda activo en la app apenas pagues.'),
         proFeatures(),
-        h('ol', { class: 'steps' },
-          h('li', {}, h('span', {}, h('b', {}, 'Activa KipZone Pro'), ' aquí, con tu tarjeta.')),
-          h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ` y entra con ${accountLabel(state.account)}.`)),
-          h('li', {}, h('span', {}, h('b', {}, 'Abre Mi entrenamiento'), ': tu plan y tu Pro ya están ahí.'))),
-        passwordNote(),
+        h('p', { class: 'note' }, `Paga, descarga la app y entra con ${state.account.provider === 'password' ? 'tu correo' : `tu cuenta de ${PROVIDER_NAMES[state.account.provider] || 'Google'}`}.`),
         h('button', { type: 'button', class: 'text-button', onclick: () => correctEmail('paywall') }, state.account?.needsPassword ? 'Corregir mi correo' : 'Usar otra cuenta'),
-        answersSummary(),
         h('button', { type: 'button', class: 'text-button', onclick: () => { payInApp = true; render(); } }, 'Prefiero pagar dentro de la app'),
       ],
       custom: [
