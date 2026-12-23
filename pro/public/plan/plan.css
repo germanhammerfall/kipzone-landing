@@ -612,3 +612,65 @@ h1 + .field-label { margin-top: 24px; }
   to { transform: translate(24px,110vh) rotate(750deg) rotateY(720deg); }
 }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+/* Presentación del plan según el objetivo */
+.screen.intro {
+  font-family: "DM Sans", system-ui, sans-serif;
+  text-align: center;
+  --accent: #d8ff1f;
+  --gold: #f4bd46;
+  padding-block: 12px;
+}
+.intro h1 {
+  font: italic 900 clamp(32px, 5.4svh, 46px)/.99 "Barlow Condensed", Impact, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.intro .lead { margin: 14px auto 0; max-width: 38ch; color: #e0d8c9; text-wrap: pretty; }
+.intro.trust { display: flex; flex-direction: column; justify-content: center; }
+.honor {
+  position: relative; width: min(100%, 310px); margin: 0 auto clamp(18px, 4svh, 38px);
+  height: clamp(118px, 22svh, 172px); display: grid; align-content: center;
+  background: radial-gradient(ellipse closest-side, #f4bd4619, transparent);
+}
+.honor::before, .honor::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 24%;
+  background: url('assets/laurel.svg') left center / contain no-repeat;
+}
+.honor::after { left: auto; right: 0; transform: scaleX(-1); }
+.honor strong { font: italic 900 clamp(40px, 11vw, 54px)/1 "Barlow Condensed", Impact, sans-serif; text-transform: uppercase; }
+.honor span { color: var(--gold); font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; }
+.honor strong.medals { font-size: clamp(76px, 14svh, 116px); line-height: .9; }
+.intro .sources { margin: 18px auto 0; font-size: 14px; }
+.intro .sources a { display: block; padding: 6px 0; color: var(--accent); }
+.benefit .eyebrow { font-size: 15px; margin-bottom: 8px; }
+.device-window {
+  overflow: hidden; height: clamp(164px, 40svh, 390px); padding-top: 10px;
+  background: radial-gradient(ellipse at 50% 82%, #d8ff1f38, transparent 70%);
+  mask-image: linear-gradient(black 78%, transparent);
+}
+.device {
+  margin: 0 auto; width: min(88%, 36svh, 312px); padding: 6px;
+  background: #070707; border-radius: 14% 14% 0 0 / 7% 7% 0 0;
+  box-shadow: 0 0 0 2px #757575, 0 0 0 3px #c2c2c2, 0 0 0 5px #242424;
+}
+.device img { width: 100%; border-radius: 12% 12% 0 0 / 6% 6% 0 0; }
+.benefit-dots { display: flex; justify-content: center; gap: 8px; margin: 12px 0 20px; }
+.benefit-dots span { background: #48484a; height: 8px; width: 8px; border-radius: 8px; }
+.benefit-dots .active { background: var(--accent); width: 22px; }
+@media (max-height: 700px) {
+  .device-window { height: 32svh; }
+  .benefit-dots { margin: 8px 0 12px; }
+  .intro .lead { margin-top: 10px; font-size: 15px; }
+  .intro h1 { font-size: 32px; }
+}
+.honor small { margin-top: 4px; font-size: 12px; color: #e0d8c9; }
+@media (max-height: 660px) {
+  body[data-step="motive"] .screen { padding-block: 10px; }
+  body[data-step="motive"] .list { margin-top: 16px; }
+  body[data-step="motive"] .row { min-height: 54px; gap: 10px; font-size: 16px; }
+  body[data-step="motive"] .row-text { padding-block: 7px; }
+  .intro.trust { padding-block: 4px; }
+  .intro.trust .honor { height: 100px; margin-bottom: 12px; }
+}

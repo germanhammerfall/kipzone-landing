@@ -102,6 +102,7 @@ function load() {
     if (saved && saved.version === 3 && Date.now() - saved.savedAt < MAX_AGE) {
       return {
         step: saved.step,
+        motive: MOTIVES.find(m => m.id === saved.motive)?.id,
         answers: { ...emptyAnswers(), ...saved.answers },
         answersSavedAt: saved.answersSavedAt || new Date(saved.savedAt).toISOString(),
         utm: saved.utm || {},
@@ -132,6 +133,7 @@ function save() {
       savedAt: Date.now(),
       answersSavedAt: state.answersSavedAt,
       step: state.step,
+      motive: state.motive,
       answers: state.answers,
       utm: state.utm,
       reachedPaywall: state.reachedPaywall,
@@ -495,6 +497,96 @@ function switchGoal(a, value) {
 // 'value' pantalla de confianza · 'account' cuenta · 'loading' ·
 // 'summary' · 'paywall'. when: solo aparece si se cumple la condición.
 
+// La motivación orienta la presentación. El motor sigue usando distancia,
+// experiencia y volumen reales, sin inferirlos de esta respuesta.
+const MOTIVES = [
+  { id: 'race', label: 'Entrenar para una carrera', icon: 'flag' },
+  { id: 'begin', label: 'Empezar a correr de cero', icon: 'seed' },
+  { id: 'faster', label: 'Mejorar mis tiempos', icon: 'target' },
+  { id: 'return', label: 'Volver a correr', icon: 'shoe' },
+];
+
+const INTRO = {
+  race: {
+    title: 'Prepara tu carrera con el método noruego',
+    slides: [
+      ['mi-objetivo', 'Tu meta tiene fecha', 'Elige la distancia y la fecha de tu carrera para organizar las semanas de preparación.'],
+      ['hoy', 'Qué hacer hoy', 'Consulta la sesión del día, los minutos de entrenamiento y cuándo descansar.'],
+      ['resumen', 'Un plan que cabe en tu semana', 'Elige tus días disponibles y reserva el que más te acomode para la salida larga.'],
+    ],
+  },
+  faster: {
+    title: 'Entrena para mejorar tu marca',
+    slides: [
+      ['mi-objetivo', 'Parte de tu marca actual', 'Usa el tiempo de tu última carrera para estimar tus ritmos de entrenamiento.'],
+      ['resumen', 'La intensidad justa', 'Combina rodajes suaves con trabajo de umbral cuando tu nivel lo permita.'],
+      ['hoy', 'Dale espacio al descanso', 'Consulta qué días toca entrenar y cuáles dejar libres para recuperarte.'],
+    ],
+  },
+  begin: {
+    title: 'Empieza con una vuelta a la manzana',
+    intro: 'Conquista territorios con KipZone. Tu plan adapta el método noruego a tus primeros pasos, alternando caminatas y trote suave.',
+    slides: [
+      ['map', 'Tu barrio es tu pista', 'Cierra un circuito al correr y conquista ese territorio en el mapa de KipZone.'],
+      ['preguntas', 'Empieza caminando', 'Elige «Estoy empezando» para alternar caminatas y tramos cortos de trote.'],
+      ['hoy', 'Un día a la vez', 'Empieza con tres salidas por semana y deja un día libre entre ellas.'],
+    ],
+  },
+  return: {
+    title: 'Vuelve a correr a tu ritmo',
+    intro: 'Recupera el hábito conquistando territorios en KipZone. Adaptamos el método noruego a lo que corres hoy.',
+    slides: [
+      ['map', 'Vuelve a tu ruta favorita', 'Completa un circuito cerca de casa y suma territorio en el mapa.'],
+      ['preguntas', 'Retoma desde tu nivel actual', 'Cuéntanos cuánto corres esta semana para ajustar tu punto de partida.'],
+      ['hoy', 'Encuentra tu rutina', 'Elige los días que puedes correr y consulta tu próxima sesión en la app.'],
+    ],
+  },
+};
+
+function renderTrust() {
+  const info = INTRO[state.motive];
+  const performance = !info.intro;
+  const source = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+  return {
+    className: 'intro trust',
+    body: [
+      h('div', { class: 'honor' },
+        h('strong', { class: performance ? 'medals' : '' }, performance ? '2' : 'Miles'),
+        h('span', {}, performance ? 'oros olímpicos' : 'de descargas'),
+        !performance && h('small', {}, 'Google Play y App Store')),
+      h('h1', { id: 'titulo' }, info.title),
+      h('p', { class: 'lead' }, info.intro || 'Jakob Ingebrigtsen ganó oro en 1.500 m en Tokio y en 5.000 m en París. KipZone adapta principios del método noruego a tu nivel.'),
+      h('details', { class: 'sources' },
+        h('summary', {}, 'Conoce el método noruego'),
+        h('p', {}, 'Mucho trote suave y sesiones de intensidad controlada según tu experiencia y tus minutos semanales.'),
+        source('https://www.mariusbakken.com/the-norwegian-model.html', 'Marius Bakken · El modelo noruego'),
+        source('https://pmc.ncbi.nlm.nih.gov/articles/PMC10000870/', 'Casado y colaboradores · Estudio de 2023'),
+        performance && source('https://worldathletics.org/athletes/norway/jakob-ingebrigtsen-14653717', 'World Athletics · Jakob Ingebrigtsen')),
+    ],
+    cta: { label: 'Siguiente', onClick: next },
+  };
+}
+
+function renderBenefit(index) {
+  const slides = INTRO[state.motive].slides;
+  const [image, title, description] = slides[index];
+  const map = image === 'map';
+  const src = map ? '../assets/territory-frames-360/frame-052.webp' : '../assets/app/' + image + '.webp';
+  return {
+    className: 'intro benefit',
+    body: [
+      h('div', { class: 'device-window', 'aria-hidden': 'true' },
+        h('div', { class: 'device' }, h('img', { src, alt: '', fetchpriority: 'high' }))),
+      h('div', { class: 'benefit-dots', role: 'img', 'aria-label': `Beneficio ${index + 1} de 3` },
+        slides.map((_, i) => h('span', { class: i === index ? 'active' : '' }))),
+      h('p', { class: 'eyebrow' }, 'Con KipZone'),
+      h('h1', { id: 'titulo' }, title),
+      h('p', { class: 'lead' }, description),
+    ],
+    cta: { label: index === 2 ? 'Continuar' : 'Siguiente', onClick: next },
+  };
+}
+
 const SCREENS = [
   {
     id: 'cover',
@@ -506,12 +598,33 @@ const SCREENS = [
           h('p', { class: 'eyebrow' }, 'KipZone Pro'),
           h('h1', { id: 'titulo' }, 'Corramos ', h('span', {}, 'juntos.')),
           h('p', { class: 'lead' }, 'Cuéntanos qué distancia te ilusiona correr y qué días puedes entrenar. Armemos un plan a tu ritmo.'),
-          hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); forget(); render(); } }, 'Empezar de cero')),
+          hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); state.motive = null; forget(); render(); } }, 'Empezar de cero')),
       ],
       cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Crear mi plan', onClick: () => (hasProgress() ? resumePlan() : next()) },
       note: '3 minutos · Cuestionario gratuito',
     }),
   },
+
+  {
+    id: 'motive', kind: 'question',
+    render: () => ({
+      body: [
+        header('Tu objetivo', '¿En qué podemos ayudarte?'),
+        list(MOTIVES.map(({ id, label, icon }) => row({
+          label, icon, checked: state.motive === id,
+          onClick: () => { state.motive = id; save(); render(); },
+        }))),
+      ],
+      cta: { label: 'Continuar', disabled: !state.motive, onClick: () => {
+        track('embudo_objetivo', { motivo: state.motive });
+        next();
+      } },
+    }),
+  },
+  { id: 'method', kind: 'value', render: renderTrust },
+  ...[0, 1, 2].map(index => ({
+    id: 'benefit' + (index + 1), kind: 'value', render: () => renderBenefit(index),
+  })),
 
   // ---- Distancia ----
   {
@@ -522,31 +635,6 @@ const SCREENS = [
         header('Tu meta', '¿Qué distancia quieres preparar?'),
         list(GOALS.map((g) => row({ lead: g.short, label: g.title, sub: g.sub, checked: state.answers.goal === g.value, onClick: () => choose((a) => pickGoal(a, g)) }))),
       ],
-    }),
-  },
-
-  // ---- Confianza 1: el método ----
-  {
-    id: 'method',
-    kind: 'value',
-    render: () => ({
-      className: 'value',
-      body: [
-        header('El método', 'Entrena como los noruegos.'),
-        h('div', { class: 'hero-stat' },
-          h('p', {}, 'Tu plan se basa en el método noruego'),
-          h('b', {}, 'Desarrollado por Marius Bakken y usado por corredores de élite.')),
-        h('ul', { class: 'features' },
-          feature('waves', 'Mucho trote suave', 'La mayor parte de tu semana es cómoda, a un ritmo en el que puedes conversar.'),
-          feature('target', 'Umbral a la intensidad justa', 'Intervalos controlados que terminas con reserva, no reventado.'),
-          feature('bars', 'Una semana estable', 'Mejoras por constancia, sin saltos bruscos.')),
-        h('details', { class: 'sources' },
-          h('summary', {}, 'Ver fuentes'),
-          h('ul', {},
-            h('li', {}, h('a', { href: 'https://www.mariusbakken.com/the-norwegian-model.html', rel: 'noopener', target: '_blank' }, 'Marius Bakken · el modelo noruego')),
-            h('li', {}, h('a', { href: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10000870/', rel: 'noopener', target: '_blank' }, 'Casado y otros (2023) · entrenamiento de corredores de élite')))),
-      ],
-      cta: { label: 'Continuar', onClick: next },
     }),
   },
 
@@ -1683,6 +1771,7 @@ function hasProgress() {
 
 // Cuándo está respondida cada pregunta (las mismas condiciones de la app).
 const done = {
+  motive: () => Boolean(state.motive || state.answers.goal),
   goal: () => !!state.answers.goal,
   level: () => !!state.answers.experience,
   current: () => { const a = state.answers; return a.currentDays != null && (a.currentDays === 0 || a.minutesPerRun != null); },
@@ -1786,6 +1875,10 @@ function render() {
   if (new URLSearchParams(window.location.search).get('ver') === 'respuestas') {
     return paint({ kind: 'value', id: 'saved' }, renderSavedAnswers());
   }
+  if (!INTRO[state.motive] && ['method', 'benefit1', 'benefit2', 'benefit3'].includes(state.step)) {
+    state.step = 'motive';
+    history.replaceState({ step: state.step }, '', '#motive');
+  }
   // También protege las respuestas guardadas antes del registro obligatorio.
   const gate = state.deferred ? 'finishAccount' : 'account';
   if (!accountUid && SCREENS.findIndex(s => s.id === state.step) > SCREENS.findIndex(s => s.id === gate)) {
@@ -1798,7 +1891,7 @@ function render() {
 
 // Hitos estables: añadir preguntas de fuerza o carrera no hace retroceder la barra.
 const progressByStep = {
-  goal: 5, method: 10, level: 15, current: 20, account: 25, welcome: 30,
+  motive: 2, method: 4, benefit1: 6, benefit2: 8, benefit3: 10, goal: 12, level: 15, current: 20, account: 25, welcome: 30,
   yourLevel: 35, reference: 40, frequency: 45, available: 50, longRun: 55,
   how: 60, start: 65, race: 70, goalTime: 75, weeks: 75, proof: 78,
   strength: 80, strengthLevel: 83, strengthFocus: 85, strengthMinutes: 87,
