@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=1';
-import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=8';
+import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=9';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -35,6 +35,13 @@ const PROOF = {
 // Ejemplo: 'https://buy.polar.sh/polar_cl_XXXX?reference_id={uid}'
 // Vacío = pago web en pausa: el plan lleva a descargar la app.
 const WEB_PURCHASE_LINK = 'https://buy.polar.sh/polar_cl_DO6AYtvnOmHcYhEvg0IwjzXlLr2t6aKmloE8F1BWujX?reference_id={uid}';
+
+// «Continuar con Google» dentro de Instagram (Android). Antes de poner true:
+// Google Cloud > Credenciales > cliente web de GOOGLE_CLIENT > URIs de
+// redireccionamiento autorizados: https://pro.kipzone.run/plan/google/
+// Con false, el botón solo se ve en pro.kipzone.run/plan/?google=1
+const GOOGLE_EN_INSTAGRAM = false;
+const GOOGLE_CLIENT = '989094287116-mvobufue88lqjlg2591g5jg362t5f05j.apps.googleusercontent.com';
 
 const APP_STORE = 'https://apps.apple.com/app/id6805294126';
 const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.revive.redsocial';
@@ -1403,14 +1410,77 @@ function passwordNote() {
   return h('p', { class: 'note' }, `Para entrar a la app, crea tu contraseña con el enlace que enviamos a ${state.account.email}. Revisa también la carpeta de spam.`);
 }
 
-async function saveAccount(method, email, password) {
+// ---- Google sin ventana emergente, para el navegador de Instagram ----
+// Va a la página de Google y vuelve por /plan/google/. Lo pendiente vive en
+// sessionStorage: solo esta pestaña puede terminar el acceso que empezó.
+const GOOGLE_KEY = 'kipzone-google';
+const googleHere = () => inAppBrowser()
+  && (new URLSearchParams(window.location.search).get('google') === '1' || (GOOGLE_EN_INSTAGRAM && platform() === 'android'));
+
+function startGoogle() {
+  const random = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const pending = { state: random(), nonce: random(), step: state.step, resume: resumeAfterLogin, search: window.location.search };
+  try {
+    window.sessionStorage.setItem(GOOGLE_KEY, JSON.stringify(pending));
+  } catch (_) {
+    accountError = 'No pudimos entrar con Google. Usa tu correo.';
+    render();
+    return;
+  }
+  track('embudo_google_inicio');
+  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+    client_id: GOOGLE_CLIENT,
+    redirect_uri: `${window.location.origin}/plan/google/`,
+    response_type: 'id_token',
+    scope: 'openid email profile',
+    prompt: 'select_account',
+    hl: 'es',
+    state: pending.state,
+    nonce: pending.nonce,
+  })}`);
+}
+
+// Al volver de Google. true si había un acceso que terminar.
+function finishGoogle() {
+  let pending = null;
+  try {
+    pending = JSON.parse(window.sessionStorage.getItem(GOOGLE_KEY) || 'null');
+    window.sessionStorage.removeItem(GOOGLE_KEY);
+  } catch (_) {
+    return false;
+  }
+  if (!pending?.reply) return false;
+  const { reply } = pending;
+  let valid = false;
+  try {
+    const part = reply.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(window.atob(part));
+    valid = reply.state === pending.state && claims.nonce === pending.nonce && claims.aud === GOOGLE_CLIENT;
+  } catch (_) {
+    valid = false;
+  }
+  switchingAccount = true; // la cuenta la decide lo que eligió en Google
+  resumeAfterLogin = pending.resume || null;
+  state.deferred = pending.step === 'finishAccount';
+  go(pending.step === 'finishAccount' ? 'finishAccount' : 'account');
+  if (valid) {
+    saveAccount('google', '', '', reply.token);
+  } else if (reply.error !== 'access_denied') {
+    accountError = 'No pudimos entrar con Google. Usa tu correo.';
+    track('embudo_cuenta_error', { codigo: 'google_redireccion', metodo: 'google' });
+    render();
+  }
+  return true;
+}
+
+async function saveAccount(method, email, password, idToken) {
   if (accountBusy) return;
   accountBusy = true;
   accountError = '';
   accountResetOffer = false;
   render();
   try {
-    const account = await createAccount({ method, email, password, name: method === 'email' ? accountName : '', login });
+    const account = await createAccount({ method, email, password, name: method === 'email' ? accountName : '', login, idToken });
     switchingAccount = false;
     state.account = { email: account.email, provider: account.provider, needsPassword: account.needsPassword };
     accountUid = account.uid;
@@ -1533,6 +1603,9 @@ function continueAfterAccess() {
 
 function renderAccount() {
   // Volvió con la sesión guardada: se recupera sola y sigue, sin preguntar.
+  if (accountBusy && !login && !accountEmail && inAppBrowser()) {
+    return { className: 'value account-screen', body: header('Tu cuenta', 'Entrando con Google…') };
+  }
   if (restoring && !switchingAccount) {
     return { className: 'value account-screen', body: header('Tu plan', 'Recuperando tu plan…') };
   }
@@ -1600,8 +1673,10 @@ function renderAccount() {
         accountResetOffer = false;
         render();
       } }, login ? 'Crear una cuenta' : 'Ya tengo cuenta · Iniciar sesión'),
+      googleHere() && h('div', { class: 'account-buttons' },
+        h('button', { type: 'button', class: 'cta cta-secondary google-button', disabled: accountBusy, onclick: startGoogle }, svg('google'), 'Continuar con Google')),
       blocked
-        ? login && h('p', { class: 'note account-hint' }, '¿Entras a la app con Google? Escribe ese mismo correo y pide el enlace para crear una contraseña.')
+        ? login && !googleHere() && h('p', { class: 'note account-hint' }, '¿Entras a la app con Google? Escribe ese mismo correo y pide el enlace para crear una contraseña.')
         : h('div', { class: 'account-buttons' },
           h('button', { type: 'button', class: 'cta apple-button', disabled: accountBusy, onclick: () => saveAccount('apple') }, svg('apple'), 'Continuar con Apple'),
           h('button', { type: 'button', class: 'cta cta-secondary google-button', disabled: accountBusy, onclick: () => saveAccount('google') }, svg('google'), 'Continuar con Google')),
@@ -1964,7 +2039,7 @@ window.history.replaceState({ step: 'cover' }, '', window.location.search ? `${w
 render();
 
 // Si ya creó su cuenta antes, recupera su ID (para el pago web).
-if (state.account) {
+if (!finishGoogle() && state.account) {
   restoring = true;
   currentAccount().then((account) => {
     if (!restoring) return;

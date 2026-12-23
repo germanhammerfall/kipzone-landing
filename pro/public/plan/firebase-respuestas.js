@@ -171,11 +171,23 @@ function randomPassword() {
 // navegador de Instagram). «quick» solo crea cuentas nuevas: si el correo ya
 // tiene cuenta falla con auth/email-already-in-use y nunca entra en ella. Devuelve { uid, email, provider, existing }.
 // Los errores llevan .code de Firebase para mostrar un mensaje claro.
-export async function createAccount({ method, email, password, name, login }) {
+// idToken: el permiso de Google cuando se entró por su página (sin ventana).
+export async function createAccount({ method, email, password, name, login, idToken }) {
   const { auth, authSdk } = await loadSdk();
   const user = auth.currentUser;
   let existing = false;
-  if (method === 'google' || method === 'apple') {
+  if (method === 'google' && idToken) {
+    const credential = authSdk.GoogleAuthProvider.credential(idToken);
+    try {
+      if (user && user.isAnonymous) await authSdk.linkWithCredential(user, credential);
+      else await authSdk.signInWithCredential(auth, credential);
+    } catch (error) {
+      if (!['auth/credential-already-in-use', 'auth/email-already-in-use'].includes(error.code)) throw error;
+      // Ya tiene cuenta de KipZone: Google comprobó que es suya.
+      await authSdk.signInWithCredential(auth, credential);
+      existing = true;
+    }
+  } else if (method === 'google' || method === 'apple') {
     let provider;
     let fromError;
     if (method === 'google') {
