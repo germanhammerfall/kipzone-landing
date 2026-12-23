@@ -17,11 +17,13 @@ const PROOF = {
     {
       quote: 'Con Kipzone cada salida tiene un propósito concreto. El equipo ajusta ritmos y sesiones a mi nivel actual, responde ágilmente y aclara cada consulta. Excelente valor por lo que entrega; totalmente recomendable.',
       name: 'Coni',
+      photo: 'assets/testimonio-coni.jpg',
       detail: 'Probó la app',
     },
     {
       quote: 'Kipzone destaca por su personalización real: acomoda objetivos, tiempos disponibles y nivel físico en un plan coherente. La sincronización con Apple Watch permite registrar cada sesión sin fricción.',
       name: 'Matías',
+      photo: 'assets/testimonio-matias.jpg',
       detail: 'Probó la app',
     },
   ],
