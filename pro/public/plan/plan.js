@@ -508,37 +508,37 @@ const MOTIVES = [
 
 const INTRO = {
   race: {
-    title: 'Prepara tu carrera con el método noruego',
+    title: 'Llega a la largada con un plan',
     slides: [
-      ['mi-objetivo', 'Tu meta tiene fecha', 'Elige la distancia y la fecha de tu carrera para organizar las semanas de preparación.'],
-      ['hoy', 'Qué hacer hoy', 'Consulta la sesión del día, los minutos de entrenamiento y cuándo descansar.'],
-      ['resumen', 'Un plan que cabe en tu semana', 'Elige tus días disponibles y reserva el que más te acomode para la salida larga.'],
+      ['mi-objetivo', 'Tu carrera tiene fecha. Tu plan también.', 'Dinos cuándo corres y repartimos tu preparación en las semanas que quedan.'],
+      ['hoy', 'Cada día sabes qué correr', 'Cuánto tiempo, a qué ritmo y cuándo descansar. Abres la app y sales.'],
+      ['resumen', 'Cabe en tu semana real', 'Eliges qué días corres y cuál prefieres para el fondo. El plan se arma alrededor.'],
     ],
   },
   faster: {
-    title: 'Entrena para mejorar tu marca',
+    title: 'Mejora tu marca sin correr siempre a tope',
     slides: [
-      ['mi-objetivo', 'Parte de tu marca actual', 'Usa el tiempo de tu última carrera para estimar tus ritmos de entrenamiento.'],
-      ['resumen', 'La intensidad justa', 'Combina rodajes suaves con trabajo de umbral cuando tu nivel lo permita.'],
-      ['hoy', 'Dale espacio al descanso', 'Consulta qué días toca entrenar y cuáles dejar libres para recuperarte.'],
+      ['mi-objetivo', 'Tus ritmos salen de tu marca', 'Dinos tu tiempo en 5K, 10K, 21K o 42K y calculamos a qué ritmo entrenar.'],
+      ['resumen', 'Suave de verdad. Fuerte con control.', 'La mayoría de tus minutos van cómodos. Los intervalos, al ritmo que corresponde a tu marca.'],
+      ['hoy', 'Tu reloj te guía', 'Cada sesión llega a tu Garmin o Apple Watch con sus tramos y sus ritmos.'],
     ],
   },
   begin: {
     title: 'Empieza con una vuelta a la manzana',
     intro: 'Conquista territorios con KipZone. Tu plan adapta el método noruego a tus primeros pasos, alternando caminatas y trote suave.',
     slides: [
-      ['map', 'Tu barrio es tu pista', 'Cierra un circuito al correr y conquista ese territorio en el mapa de KipZone.'],
-      ['preguntas', 'Empieza caminando', 'Elige «Estoy empezando» para alternar caminatas y tramos cortos de trote.'],
-      ['hoy', 'Un día a la vez', 'Empieza con tres salidas por semana y deja un día libre entre ellas.'],
+      ['preguntas', 'De un minuto a treinta', 'El plan está pensado para que en 9 semanas corras 30 minutos seguidos, a tu ritmo.'],
+      ['hoy', 'Descansar también es entrenar', 'Tres salidas por semana y días libres para recuperarte.'],
+      ['map', 'Tu barrio, tu territorio', 'Cierra un circuito mientras corres y conquista ese pedazo del mapa.'],
     ],
   },
   return: {
     title: 'Vuelve a correr a tu ritmo',
     intro: 'Recupera el hábito conquistando territorios en KipZone. Adaptamos el método noruego a lo que corres hoy.',
     slides: [
-      ['map', 'Vuelve a tu ruta favorita', 'Completa un circuito cerca de casa y suma territorio en el mapa.'],
-      ['preguntas', 'Retoma desde tu nivel actual', 'Cuéntanos cuánto corres esta semana para ajustar tu punto de partida.'],
-      ['hoy', 'Encuentra tu rutina', 'Elige los días que puedes correr y consulta tu próxima sesión en la app.'],
+      ['preguntas', 'Sin castigarte por la pausa', 'Si hoy no corres, empiezas alternando caminata y trote. Si ya volviste, seguimos desde tus minutos actuales.'],
+      ['hoy', 'Una rutina que puedes sostener', 'Eliges tus días. La app te dice qué toca hoy, o si toca descansar.'],
+      ['map', 'Un motivo para salir', 'Cierra un circuito cerca de casa y conquista ese territorio en el mapa.'],
     ],
   },
 };
@@ -555,7 +555,7 @@ function renderTrust() {
         h('span', {}, performance ? 'oros olímpicos' : 'de descargas'),
         !performance && h('small', {}, 'Google Play y App Store')),
       h('h1', { id: 'titulo' }, info.title),
-      h('p', { class: 'lead' }, info.intro || 'Jakob Ingebrigtsen ganó oro en 1.500 m en Tokio y en 5.000 m en París. KipZone adapta principios del método noruego a tu nivel.'),
+      h('p', { class: 'lead' }, info.intro || 'Con el método noruego entrenó Jakob Ingebrigtsen, oro en Tokio y París. KipZone lleva sus principios a tu nivel, tus ritmos y tu semana.'),
       h('details', { class: 'sources' },
         h('summary', {}, 'Conoce el método noruego'),
         h('p', {}, 'Mucho trote suave y sesiones de intensidad controlada según tu experiencia y tus minutos semanales.'),
