@@ -21,6 +21,10 @@ publica esta carpeta (`.assetsignore`).
 - `plan/plan.js` dice «KipZone Pro» y «Mi entrenamiento» (no «Coaching»), vuelve
   a `pro.kipzone.run/plan/?compra=ok` y usa `plan/firebase-config.js`.
 
+- Dentro de Instagram, Facebook o TikTok, Google bloquea su acceso: ahí la cuenta
+  se crea solo con el correo (`quick` en `plan/firebase-respuestas.js`) y Firebase
+  envía el correo de restablecer contraseña para que la persona cree la suya.
+
 ## Publicar
 
 En Cloudflare: Workers & Pages → Create → Import a repository → este repo, con

@@ -160,7 +160,16 @@ export async function currentAccount() {
   }
 }
 
-// method: 'apple' | 'google' | 'email'. Devuelve { uid, email, provider, existing }.
+// Contraseña al azar para las cuentas creadas solo con el correo. Nadie la ve
+// ni se guarda: la persona crea la suya con el enlace que recibe.
+function randomPassword() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return `${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}aA1!`;
+}
+
+// method: 'apple' | 'google' | 'email' | 'quick' (solo correo, para el
+// navegador de Instagram). «quick» solo crea cuentas nuevas: si el correo ya
+// tiene cuenta falla con auth/email-already-in-use y nunca entra en ella. Devuelve { uid, email, provider, existing }.
 // Los errores llevan .code de Firebase para mostrar un mensaje claro.
 export async function createAccount({ method, email, password, name, login }) {
   const { auth, authSdk } = await loadSdk();
@@ -192,6 +201,14 @@ export async function createAccount({ method, email, password, name, login }) {
       await authSdk.signInWithCredential(auth, credential);
       existing = true;
     }
+  } else if (method === 'quick') {
+    // Corrigió el correo y escribió el mismo: sigue con su cuenta.
+    const same = user && !user.isAnonymous && (user.email || '').toLowerCase() === email.toLowerCase();
+    if (!same) {
+      const secret = randomPassword();
+      if (user && user.isAnonymous) await authSdk.linkWithCredential(user, authSdk.EmailAuthProvider.credential(email, secret));
+      else await authSdk.createUserWithEmailAndPassword(auth, email, secret);
+    }
   } else if (login) {
     await authSdk.signInWithEmailAndPassword(auth, email, password);
     existing = true;
@@ -220,10 +237,11 @@ export async function createAccount({ method, email, password, name, login }) {
   if (registration) {
     void authSdk.updateProfile(member, { displayName: name }).catch(() => {});
   }
-  const verification = registration && !member.emailVerified
-    ? sendVerification(member.uid).then(() => 'sent', () => 'failed')
-    : null;
-  return { ...accountOf(member), existing, name: member.displayName || (registration ? name : ''), verification };
+  // Con «quick», el enlace para crear la contraseña también confirma el correo.
+  const mail = method === 'quick' ? resetPassword(member.email)
+    : registration && !member.emailVerified ? sendVerification(member.uid) : null;
+  const verification = mail && mail.then(() => 'sent', () => 'failed');
+  return { ...accountOf(member), existing, needsPassword: method === 'quick', name: member.displayName || (registration ? name : ''), verification };
 }
 
 export async function sendVerification(uid) {
@@ -237,5 +255,6 @@ export async function sendVerification(uid) {
 // Correo para recuperar la contraseña.
 export async function resetPassword(email) {
   const { auth, authSdk } = await loadSdk();
+  auth.languageCode = 'es';
   await authSdk.sendPasswordResetEmail(auth, email);
 }

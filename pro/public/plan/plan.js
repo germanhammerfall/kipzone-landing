@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=1';
-import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=7';
+import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=8';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -1349,6 +1349,10 @@ function renderPlan() {
 // desde ahí.
 const inAppBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok/i.test(navigator.userAgent || '');
 
+// Ahí la cuenta nueva se crea solo con el correo: la contraseña se crea
+// después, con el enlace que llega por correo.
+const quickAccount = () => inAppBrowser() && !login;
+
 const ACCOUNT_ERRORS = {
   'auth/popup-blocked': 'Tu navegador bloqueó la ventana para entrar. Usa tu correo, o permite ventanas emergentes y vuelve a intentarlo.',
   'auth/invalid-email': 'Revisa el correo: parece que está mal escrito.',
@@ -1380,6 +1384,22 @@ function accountLabel(account) {
   return `tu cuenta de ${PROVIDER_NAMES[account.provider] || 'Google'}${account.email ? ` (${account.email})` : ''}`;
 }
 
+// Volver a escribir el correo de una cuenta creada solo con el correo.
+function correctEmail(target) {
+  switchingAccount = true;
+  login = false;
+  accountResetOffer = false;
+  resumeAfterLogin = target;
+  welcome = null;
+  go('account');
+}
+
+// Quien se registró solo con el correo necesita su contraseña para la app.
+function passwordNote() {
+  if (!state.account?.needsPassword) return null;
+  return h('p', { class: 'note' }, `Para entrar a la app, crea tu contraseña con el enlace que enviamos a ${state.account.email}. Revisa también la carpeta de spam.`);
+}
+
 async function saveAccount(method, email, password) {
   if (accountBusy) return;
   accountBusy = true;
@@ -1390,9 +1410,9 @@ async function saveAccount(method, email, password) {
     const account = await createAccount({ method, email, password, name: method === 'email' ? accountName : '', login });
     restoredAccount = account;
     switchingAccount = false;
-    state.account = { email: account.email, provider: account.provider };
+    state.account = { email: account.email, provider: account.provider, needsPassword: account.needsPassword };
     accountUid = account.uid;
-    track('embudo_cuenta_creada', { metodo: account.provider, existente: account.existing });
+    track('embudo_cuenta_creada', { metodo: method === 'quick' ? 'solo_correo' : account.provider, existente: account.existing });
     accountBusy = false;
     account.finishPlan = state.step === 'finishAccount';
     state.deferred = false;
@@ -1412,6 +1432,13 @@ async function saveAccount(method, email, password) {
         accountError = state.step === 'account'
           ? 'No pudimos iniciar sesión. Puedes seguir respondiendo y entrar al final para ver tu plan.'
           : 'Usa tu contraseña de KipZone, recupérala o entra con el método que usaste al registrarte.';
+      }
+      if (method === 'quick' && code === 'auth/email-already-in-use') {
+        login = true;
+        accountResetOffer = true;
+        accountError = state.step === 'account' && !accountUid
+          ? 'Ese correo ya tiene cuenta en KipZone. Entra con tu contraseña, o sigue respondiendo y entra al final.'
+          : 'Ese correo ya tiene cuenta en KipZone. Entra con tu contraseña o pide un enlace para crearla.';
       }
       track('embudo_cuenta_error', { codigo: code || 'desconocido', metodo: method });
     }
@@ -1433,15 +1460,20 @@ function renderWelcome() {
   const member = welcome;
   const first = member.name?.trim().split(/\s+/)[0];
   const message = h('p', { class: 'lead', role: 'status' },
-    member.verification ? '¡Tu cuenta está lista! Sigue con tu plan. Puedes verificar tu correo más tarde.'
+    member.needsPassword ? `Guardaremos tu plan en ${member.email}. Sigue con tu plan.`
+      : member.verification ? '¡Tu cuenta está lista! Sigue con tu plan. Puedes verificar tu correo más tarde.'
       : 'Tu cuenta está lista. Sigamos preparando tu plan de entrenamiento.');
   member.verification?.then(status => {
     if (member !== welcome || !message.isConnected) return;
     if (status === 'failed') {
       resendAfter = 0;
-      message.textContent = 'No pudimos enviar el correo de verificación. Puedes continuar con tu plan y verificarlo más tarde.';
+      message.textContent = member.needsPassword
+        ? `Guardaremos tu plan en ${member.email}. No pudimos enviar el correo para crear tu contraseña: vuelve a pedirlo aquí abajo.`
+        : 'No pudimos enviar el correo de verificación. Puedes continuar con tu plan y verificarlo más tarde.';
     } else {
-      message.textContent = `¡Tu cuenta está lista! Puedes continuar y verificar tu correo más tarde. Enviamos un enlace a ${member.email}.`;
+      message.textContent = member.needsPassword
+        ? `Guardaremos tu plan en ${member.email}. Te enviamos un enlace para crear tu contraseña: la usarás para entrar a la app. Puedes hacerlo más tarde.`
+        : `¡Tu cuenta está lista! Puedes continuar y verificar tu correo más tarde. Enviamos un enlace a ${member.email}.`;
     }
   });
   const resend = h('button', { class: 'text-button', type: 'button', onclick: async () => {
@@ -1451,7 +1483,7 @@ function renderWelcome() {
     }
     resend.disabled = true;
     try {
-      await sendVerification(member.uid);
+      await (member.needsPassword ? resetPassword(member.email) : sendVerification(member.uid));
       resendAfter = Date.now() + 30000;
       message.textContent = `Enviamos otro enlace a ${member.email}.`;
     } catch {
@@ -1459,7 +1491,7 @@ function renderWelcome() {
     } finally {
       resend.disabled = false;
     }
-  } }, 'Reenviar correo de verificación');
+  } }, member.needsPassword ? 'Reenviar enlace' : 'Reenviar correo de verificación');
   const photo = prepareClubPhoto();
   const confetti = h('div', { class: 'confetti', hidden: true, 'aria-hidden': 'true' }, Array.from({ length: 64 }, () =>
         h('i', { style: `left:${Math.random()*100}%;animation-delay:${Math.random()*1.1}s;animation-duration:${2+Math.random()*1.6}s` })));
@@ -1477,6 +1509,7 @@ function renderWelcome() {
       photo,
       header('Club KipZone', `¡Te damos la bienvenida${first ? ', ' + first : ''}!`),
       message, member.verification && resend,
+      member.needsPassword && h('button', { class: 'text-button', type: 'button', onclick: () => correctEmail(member.finishPlan ? 'loading' : resumeAfterLogin) }, 'Corregir mi correo'),
       confetti,
     ],
     cta: { label: 'Continuar', onClick: () => { welcome = null; if (member.finishPlan) go('loading'); else continueAfterAccess(); } },
@@ -1515,7 +1548,11 @@ function renderAccount() {
           return;
         }
         accountUid = session.uid;
-        state.account = { email: restoredAccount.email, provider: restoredAccount.provider };
+        state.account = {
+          email: restoredAccount.email,
+          provider: restoredAccount.provider,
+          needsPassword: state.account?.email === restoredAccount.email && !!state.account.needsPassword,
+        };
         continueAfterAccess();
       } },
     };
@@ -1523,10 +1560,16 @@ function renderAccount() {
   prepareClubPhoto();
   const name = h('input', { class: 'input', id: 'nombre', autocomplete: 'name', required: true, maxlength: 80, placeholder: 'Tu nombre', value: accountName, oninput: e => { accountName = e.target.value; name.setCustomValidity(''); } });
   const blocked = inAppBrowser();
+  const quick = quickAccount();
   const email = h('input', { class: 'input', id: 'correo', required: true, type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'tu@correo.com', value: accountEmail, oninput: (e) => { accountEmail = e.target.value; } });
   const password = h('input', { class: 'input', id: 'clave', type: 'password', required: true, autocomplete: login ? 'current-password' : 'new-password', placeholder: 'Al menos 6 caracteres', minlength: '6' });
   const submit = (e) => {
     e.preventDefault();
+    if (quick) {
+      accountEmail = email.value.trim();
+      saveAccount('quick', accountEmail);
+      return;
+    }
     accountName = name.value.trim();
     if (!login && !accountName) {
       name.setCustomValidity('Escribe tu nombre.');
@@ -1538,7 +1581,7 @@ function renderAccount() {
   };
   return {
     className: 'value account-screen',
-    cta: state.step === 'account' && accountResetOffer && !accountBusy ? {
+    cta: state.step === 'account' && !accountUid && accountResetOffer && !accountBusy ? {
       label: 'Continuar con el cuestionario',
       onClick: () => {
         state.deferred = true;
@@ -1548,15 +1591,15 @@ function renderAccount() {
       },
     } : null,
     body: [
-      header('Tu cuenta', login ? 'Inicia sesión' : 'Únete al club KipZone',
-        state.step === 'finishAccount' ? 'Ya respondiste las preguntas. Entra o crea tu cuenta para ver tu plan.' : ''),
+      header('Tu cuenta', login ? 'Inicia sesión' : quick ? '¿Dónde guardamos tu plan?' : 'Únete al club KipZone',
+        quick ? 'Escribe tu correo y sigue. Sin contraseña por ahora: la creas después, desde tu correo.' : state.step === 'finishAccount' ? 'Ya respondiste las preguntas. Entra o crea tu cuenta para ver tu plan.' : ''),
       h('form', { class: 'account-form', onsubmit: submit },
-        !login && h('label', { class: 'field', for: 'nombre' }, h('span', {}, 'Nombre'), name),
+        !login && !quick && h('label', { class: 'field', for: 'nombre' }, h('span', {}, 'Nombre'), name),
         h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo electrónico'), email),
-        h('label', { class: 'field', for: 'clave' }, h('span', {}, 'Contraseña'), password),
-        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : login ? 'Iniciar sesión' : 'Crear cuenta')),
+        !quick && h('label', { class: 'field', for: 'clave' }, h('span', {}, 'Contraseña'), password),
+        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : login ? 'Iniciar sesión' : quick ? 'Guardar y seguir' : 'Crear cuenta')),
       accountError && h('p', { class: 'note account-error', role: 'alert' }, accountError),
-      accountResetOffer && h('button', {
+      (accountResetOffer || (blocked && login)) && h('button', {
         type: 'button',
         class: 'text-button',
         onclick: async () => {
@@ -1566,10 +1609,11 @@ function renderAccount() {
           } catch (_) {
             accountError = 'No pudimos enviar el correo. Revisa la dirección y vuelve a intentarlo.';
           }
-          accountResetOffer = false;
+          // En Instagram sigue a la vista «Continuar con el cuestionario».
+          accountResetOffer = blocked;
           render();
         },
-      }, 'Olvidé mi contraseña'),
+      }, blocked ? 'Enviarme un enlace para crear mi contraseña' : 'Olvidé mi contraseña'),
       h('button', { type: 'button', class: 'text-button', disabled: accountBusy, onclick: () => {
         login = !login;
         accountError = '';
@@ -1577,7 +1621,7 @@ function renderAccount() {
         render();
       } }, login ? 'Crear una cuenta' : 'Ya tengo cuenta · Iniciar sesión'),
       blocked
-        ? h('p', { class: 'note account-hint' }, 'Para usar Apple o Google, abre esta página en Safari o Chrome (menú ··· → «Abrir en el navegador»). O usa tu correo arriba.')
+        ? login && h('p', { class: 'note account-hint' }, '¿Entras a la app con Google? Escribe ese mismo correo y pide el enlace para crear una contraseña.')
         : h('div', { class: 'account-buttons' },
           h('button', { type: 'button', class: 'cta apple-button', disabled: accountBusy, onclick: () => saveAccount('apple') }, svg('apple'), 'Continuar con Apple'),
           h('button', { type: 'button', class: 'cta cta-secondary google-button', disabled: accountBusy, onclick: () => saveAccount('google') }, svg('google'), 'Continuar con Google')),
@@ -1668,6 +1712,8 @@ function renderPaywall() {
           h('li', {}, h('span', {}, h('b', {}, 'Activa KipZone Pro'), ' aquí, con tu tarjeta.')),
           h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ` y entra con ${accountLabel(state.account)}.`)),
           h('li', {}, h('span', {}, h('b', {}, 'Abre Mi entrenamiento'), ': tu plan y tu Pro ya están ahí.'))),
+        passwordNote(),
+        state.account?.needsPassword && h('button', { type: 'button', class: 'text-button', onclick: () => correctEmail('paywall') }, 'Corregir mi correo'),
         answersSummary(),
         h('button', { type: 'button', class: 'text-button', onclick: () => { payInApp = true; render(); } }, 'Prefiero pagar dentro de la app'),
       ],
@@ -1696,6 +1742,7 @@ function renderPaywall() {
         h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ` desde la App Store o Google Play${login}.`)),
         h('li', {}, h('span', {}, h('b', {}, 'Activa KipZone Pro'), ' dentro de la app.')),
         h('li', {}, h('span', {}, h('b', {}, 'Entra a Mi entrenamiento'), state.account ? ': tu plan te estará esperando.' : ' y responde estas mismas preguntas. Tu plan queda listo.'))),
+      passwordNote(),
       answersSummary(),
     ],
     custom: storeButtons('Descarga gratis · Activas Pro dentro de la app'),
@@ -1715,6 +1762,7 @@ function renderPurchaseDone() {
         h('li', {}, h('span', {}, h('b', {}, 'Descarga KipZone'), ' con los botones de abajo.')),
         h('li', {}, h('span', {}, h('b', {}, 'Entra'), state.account ? ` con ${accountLabel(state.account)}.` : ' con la misma cuenta que creaste aquí.')),
         h('li', {}, h('span', {}, h('b', {}, 'Abre Mi entrenamiento'), ': tu plan te está esperando.'))),
+      passwordNote(),
       h('p', { class: 'note' }, 'Te llegará un correo con el recibo y el enlace para administrar o cancelar tu suscripción.'),
     ],
     custom: storeButtons('Entra con la misma cuenta para ver tu Pro'),
