@@ -107,7 +107,7 @@ function load() {
         utm: saved.utm || {},
         reachedPaywall: !!saved.reachedPaywall,
         account: saved.account || null,
-        deferred: saved.deferred === true,
+        deferred: false, // El aplazamiento solo vale en el recorrido actual.
       };
     }
   } catch (_) {
@@ -136,7 +136,6 @@ function save() {
       utm: state.utm,
       reachedPaywall: state.reachedPaywall,
       account: state.account,
-      deferred: Boolean(state.deferred),
     }));
   } catch (_) {
     // Si no se puede guardar, el embudo sigue funcionando igual.
@@ -159,6 +158,14 @@ function send(extra = {}, now = false) {
 }
 
 function forget() {
+  accountUid = null;
+  accountName = '';
+  accountEmail = '';
+  switchingAccount = false;
+  resumeAfterLogin = null;
+  accountResetOffer = false;
+  login = false;
+  welcome = null;
   state.deferred = false;
   try {
     window.localStorage.removeItem(STORAGE_KEY);
@@ -501,7 +508,7 @@ const SCREENS = [
           h('p', { class: 'lead' }, 'Cuéntanos qué distancia te ilusiona correr y qué días puedes entrenar. Armemos un plan a tu ritmo.'),
           hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); forget(); render(); } }, 'Empezar de cero')),
       ],
-      cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Crear mi plan', onClick: () => (hasProgress() ? go(resumeStep()) : next()) },
+      cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Crear mi plan', onClick: () => (hasProgress() ? resumePlan() : next()) },
       note: '3 minutos · Cuestionario gratuito',
     }),
   },
@@ -1293,6 +1300,8 @@ async function saveAccount(method, email, password) {
   render();
   try {
     const account = await createAccount({ method, email, password, name: method === 'email' ? accountName : '', login });
+    restoredAccount = account;
+    switchingAccount = false;
     state.account = { email: account.email, provider: account.provider };
     accountUid = account.uid;
     track('embudo_cuenta_creada', { metodo: account.provider, existente: account.existing });
@@ -1382,11 +1391,47 @@ function renderWelcome() {
       message, member.verification && resend,
       confetti,
     ],
-    cta: { label: 'Continuar', onClick: () => { welcome = null; if (member.finishPlan) go('loading'); else next(); } },
+    cta: { label: 'Continuar', onClick: () => { welcome = null; if (member.finishPlan) go('loading'); else continueAfterAccess(); } },
   };
 }
 
+function continueAfterAccess() {
+  const target = resumeAfterLogin;
+  resumeAfterLogin = null;
+  if (target) go(target);
+  else next();
+}
+
 function renderAccount() {
+  if (restoredAccount && !switchingAccount && !accountBusy) {
+    return {
+      className: 'value account-screen',
+      body: [
+        header('Tu cuenta', 'Inicia sesión', `Puedes seguir con ${accountLabel(restoredAccount)}.`),
+        h('button', { type: 'button', class: 'text-button', onclick: () => {
+          switchingAccount = true;
+          login = true;
+          accountEmail = '';
+          render();
+        } }, 'Usar otra cuenta'),
+      ],
+      cta: { label: 'Continuar con mi cuenta', onClick: async (event) => {
+        event.currentTarget.disabled = true;
+        const session = await currentAccount();
+        if (state.step !== 'account' || switchingAccount) return;
+        if (!session || session.uid !== restoredAccount.uid) {
+          restoredAccount = null;
+          login = true;
+          accountError = 'Tu sesión cambió. Vuelve a iniciar sesión para continuar.';
+          render();
+          return;
+        }
+        accountUid = session.uid;
+        state.account = { email: restoredAccount.email, provider: restoredAccount.provider };
+        continueAfterAccess();
+      } },
+    };
+  }
   prepareClubPhoto();
   const name = h('input', { class: 'input', id: 'nombre', autocomplete: 'name', required: true, maxlength: 80, placeholder: 'Tu nombre', value: accountName, oninput: e => { accountName = e.target.value; name.setCustomValidity(''); } });
   const blocked = inAppBrowser();
@@ -1411,7 +1456,7 @@ function renderAccount() {
         state.deferred = true;
         accountResetOffer = false;
         track('embudo_acceso_aplazado');
-        next();
+        continueAfterAccess();
       },
     } : null,
     body: [
@@ -1622,6 +1667,9 @@ const progressEl = document.querySelector('[data-progress]');
 let state = load();
 lastAnswersJson = JSON.stringify(state.answers);
 let accountUid = null;
+let resumeAfterLogin = null;
+let restoredAccount = null;
+let switchingAccount = false;
 if (!Object.keys(state.utm).length) state.utm = readUtm();
 let goingBack = false;
 
@@ -1657,6 +1705,18 @@ const done = {
 
 // Al volver otro día: si ya respondió todo, va a donde quedó (plan o pago);
 // si no, a la primera pregunta sin responder.
+function resumePlan() {
+  const target = resumeStep();
+  const needsAccess = !accountUid && done.goal() && done.level() && done.current();
+  if (needsAccess) {
+    state.deferred = false;
+    resumeAfterLogin = target;
+    go('account');
+  } else {
+    go(target);
+  }
+}
+
 function resumeStep() {
   const pending = questions().find((q) => !done[q.id]());
   if (pending) return pending.id;
@@ -1704,6 +1764,13 @@ window.addEventListener('popstate', (event) => {
     if (SCREENS.some((s) => s.id === id)) { window.history.back(); return; }
     id = 'cover';
   }
+  if (id === 'cover') {
+    resumeAfterLogin = null;
+    accountUid = null;
+    state.deferred = false;
+    switchingAccount = false;
+    accountResetOffer = false;
+  }
   goingBack = true;
   state.step = id;
   save();
@@ -1729,24 +1796,30 @@ function render() {
   paint(screen, screen.render());
 }
 
+// Hitos estables: añadir preguntas de fuerza o carrera no hace retroceder la barra.
+const progressByStep = {
+  goal: 5, method: 10, level: 15, current: 20, account: 25, welcome: 30,
+  yourLevel: 35, reference: 40, frequency: 45, available: 50, longRun: 55,
+  how: 60, start: 65, race: 70, goalTime: 75, weeks: 75, proof: 78,
+  strength: 80, strengthLevel: 83, strengthFocus: 85, strengthMinutes: 87,
+  strengthPerWeek: 89, strengthDays: 91, gear: 94, finishAccount: 96,
+  loading: 99, summary: 100,
+};
+
 function paint(screen, view) {
   // Si solo cambia algo dentro de la misma pantalla, la página no se mueve.
   const sameScreen = document.body.dataset.step === screen.id;
   document.body.dataset.kind = screen.kind;
   document.body.dataset.step = screen.id;
 
-  const list_ = active();
-  const qs = questions();
-  const index = qs.findIndex((q) => q.id === screen.id);
-  const doneCount = index >= 0 ? index + 1 : qs.filter((q) => list_.indexOf(q) < list_.indexOf(screen)).length;
-  const showProgress = screen.kind === 'question' || (screen.kind === 'value' && screen.id !== 'saved') || screen.id === 'account';
+  const percent = screen.id === 'welcome' && welcome?.finishPlan ? 98 : progressByStep[screen.id];
+  const showProgress = percent != null;
   progressEl.hidden = !showProgress;
-  progressEl.firstElementChild.style.width = `${Math.round((doneCount / qs.length) * 100)}%`;
-  progressEl.setAttribute('aria-valuenow', String(doneCount));
-  progressEl.setAttribute('aria-valuemax', String(qs.length));
-  barTitle.hidden = index < 0;
-  barTitle.textContent = index >= 0 ? `${index + 1} de ${qs.length}` : '';
-  brandEl.hidden = index >= 0;
+  progressEl.firstElementChild.style.width = `${percent ?? 0}%`;
+  progressEl.setAttribute('aria-valuenow', String(percent ?? 0));
+  barTitle.hidden = !showProgress;
+  barTitle.textContent = showProgress ? `${percent}%` : '';
+  brandEl.hidden = showProgress;
   backEl.style.visibility = screen.kind === 'cover' || screen.kind === 'loading' || screen.id === 'saved' || screen.id === 'done' ? 'hidden' : 'visible';
 
   screenEl.className = `screen ${view.className || screen.kind}${goingBack ? ' is-back' : ''}${sameScreen ? ' is-same' : ''}`;
@@ -1773,13 +1846,14 @@ render();
 // Si ya creó su cuenta antes, recupera su ID (para el pago web).
 if (state.account) {
   currentAccount().then((account) => {
+    if (accountUid || accountBusy || switchingAccount) return;
     if (account) {
-      accountUid = account.uid;
+      restoredAccount = account;
     } else {
       // La sesión se cerró en este navegador: hay que volver a guardar.
       state.account = null;
       save();
     }
-    if (['account', 'finishAccount'].includes(state.step) && accountUid) next();
+    if (state.step === 'account' && restoredAccount && !accountEmail && !accountName && !login) render();
   });
 }
