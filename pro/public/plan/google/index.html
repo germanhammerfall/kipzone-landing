@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Volviendo a tu plan · KipZone</title>
+  <style>body{background:#000;color:#fff;font:17px system-ui,sans-serif;padding:48px 24px}a{color:#d6f700}</style>
+  <!-- Vuelta de Google (ver startGoogle en ../plan.js). Sin Analytics: la
+       dirección trae el permiso de Google. Se guarda para esta pestaña, se
+       borra de la dirección y plan.js lo comprueba y lo usa una sola vez. -->
+  <script>
+    (() => {
+      let back = '/plan/';
+      try {
+        const reply = new URLSearchParams(location.hash.slice(1));
+        history.replaceState(null, '', location.pathname);
+        const pending = JSON.parse(sessionStorage.getItem('kipzone-google') || 'null');
+        if (pending) {
+          pending.reply = { state: reply.get('state'), token: reply.get('id_token'), error: reply.get('error') };
+          sessionStorage.setItem('kipzone-google', JSON.stringify(pending));
+          back += pending.search || '';
+        }
+      } catch { /* Sin almacenamiento: vuelve al plan y puede usar su correo. */ }
+      location.replace(back);
+    })();
+  </script>
+</head>
+<body><p>Volviendo a tu plan…</p><noscript><a href="/plan/">Seguir</a></noscript></body>
+</html>

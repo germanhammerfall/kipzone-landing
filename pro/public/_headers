@@ -20,3 +20,9 @@
   Cache-Control: no-store
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
+
+# Vuelta de Google: la dirección trae el permiso de acceso.
+/plan/google/*
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
