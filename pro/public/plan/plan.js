@@ -1333,7 +1333,7 @@ function renderWelcome() {
   return {
     className: 'value club',
     body: [
-      h('img', { class: 'club-photo', src: 'assets/corredores.webp?v=1', alt: '' }),
+      h('img', { class: 'club-photo', src: 'assets/club-kipzone.jpg', alt: '' }),
       header('Club KipZone', `¡Te damos la bienvenida${first ? ', ' + first : ''}!`),
       message, member.verification && resend,
       h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: 64 }, () =>
