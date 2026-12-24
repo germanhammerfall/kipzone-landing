@@ -39,13 +39,12 @@ const PROOF = {
 // Vacío = pago web en pausa: el plan lleva a descargar la app.
 const WEB_PURCHASE_LINK = 'https://buy.polar.sh/polar_cl_DO6AYtvnOmHcYhEvg0IwjzXlLr2t6aKmloE8F1BWujX?reference_id={uid}';
 
-// «Continuar con Apple» y «Continuar con Google» dentro de Instagram. Con
-// false solo se ven en pro.kipzone.run/plan/?google=1 (para probar).
+// «Continuar con Apple» y «Continuar con Google» dentro de Instagram.
+// En Facebook y TikTok no están probados: ahí solo salen con /plan/?google=1.
 // Direcciones de vuelta que deben estar autorizadas:
 // - Google Cloud > Clientes > Web client: https://pro.kipzone.run/plan/google/
 // - Apple Developer > Identifiers > Services IDs > com.revive.redsocial.web >
 //   Return URLs: https://pro.kipzone.run/plan/apple/
-const ACCESO_EN_INSTAGRAM = false;
 const GOOGLE_CLIENT = '989094287116-mvobufue88lqjlg2591g5jg362t5f05j.apps.googleusercontent.com';
 const APPLE_CLIENT = 'com.revive.redsocial.web';
 
@@ -1274,8 +1273,8 @@ function renderPlan() {
 }
 
 // ---- Cuenta con correo, Apple o Google ----
-// Navegadores dentro de Instagram o Facebook: Google y Apple no dejan entrar
-// desde ahí.
+// Navegadores dentro de Instagram, Facebook o TikTok: ahí no sirven las ventanas
+// emergentes de Google y Apple (ver startAccess).
 const inAppBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok/i.test(navigator.userAgent || '');
 
 // Ahí la cuenta nueva se crea solo con el correo: la contraseña se crea
@@ -1337,7 +1336,7 @@ function passwordNote() {
 // solo esta pestaña puede terminar el acceso que empezó.
 const ACCESS_KEY = 'kipzone-google';
 const redirectAccess = () => inAppBrowser()
-  && (ACCESO_EN_INSTAGRAM || new URLSearchParams(window.location.search).get('google') === '1');
+  && (/Instagram/i.test(navigator.userAgent) || new URLSearchParams(window.location.search).get('google') === '1');
 const hex = (bytes) => Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
 
 async function startAccess(method) {
@@ -1571,13 +1570,13 @@ function renderAccount() {
       },
     } : null,
     body: [
-      header('Tu cuenta', login ? 'Inicia sesión' : quick ? '¿Dónde guardamos tu plan?' : 'Únete al club KipZone',
-        quick ? 'Escribe tu correo y sigue. Sin contraseña por ahora: la creas después, desde tu correo.' : state.step === 'finishAccount' ? accessMessage || 'Ya respondiste las preguntas. Entra o crea tu cuenta para ver tu plan.' : ''),
+      header('Tu cuenta', login ? 'Inicia sesión' : 'Únete al club KipZone',
+        quick ? 'Guardamos tu plan y corremos juntos.' : state.step === 'finishAccount' ? accessMessage || 'Ya respondiste las preguntas. Entra o crea tu cuenta para ver tu plan.' : ''),
       h('form', { class: 'account-form', onsubmit: submit },
         !login && !quick && h('label', { class: 'field', for: 'nombre' }, h('span', {}, 'Nombre'), name),
         h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo electrónico'), email),
         !quick && h('label', { class: 'field', for: 'clave' }, h('span', {}, 'Contraseña'), password),
-        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : login ? 'Iniciar sesión' : quick ? 'Guardar y seguir' : 'Crear cuenta')),
+        h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : login ? 'Iniciar sesión' : quick ? 'Unirme al club' : 'Crear cuenta')),
       accountError && h('p', { class: 'note account-error', role: 'alert' }, accountError),
       (accountResetOffer || (blocked && login)) && h('button', {
         type: 'button',
