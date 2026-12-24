@@ -1408,7 +1408,10 @@ let payInApp = false; // «Prefiero pagar en la app»: muestra la descarga
 
 function purchaseUrl() {
   if (!WEB_PURCHASE_LINK || !state.account || !accountUid) return null;
-  return WEB_PURCHASE_LINK.replace('{uid}', encodeURIComponent(accountUid));
+  const url = WEB_PURCHASE_LINK.replace('{uid}', encodeURIComponent(accountUid));
+  // El correo de su cuenta llega ya escrito en el pago de Polar.
+  const email = state.account.email;
+  return email ? `${url}&customer_email=${encodeURIComponent(email)}` : url;
 }
 
 function renderPaywall() {
