@@ -67,6 +67,8 @@ button, input { font: inherit; color: inherit; letter-spacing: inherit; }
   cursor: pointer;
 }
 .back svg { width: 22px; height: 22px; }
+.close { grid-column: 3; margin: 0 -12px 0 0; }
+.close[hidden] { display: none; }
 .bar-title { margin: 0; color: var(--label-2); font-size: 15px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; }
 .bar-brand { justify-self: center; }
 .bar-brand img { width: 96px; }

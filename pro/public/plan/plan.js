@@ -1029,6 +1029,7 @@ const SCREENS = [
 
   { id: 'summary', kind: 'summary', render: renderPlan },
   { id: 'paywall', kind: 'paywall', render: renderPaywall },
+  { id: 'download', kind: 'paywall', render: renderDownload },
 ];
 
 function feature(icon, title, text) {
@@ -1664,8 +1665,6 @@ function answersSummary() {
     h('dl', {}, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])));
 }
 
-let payInApp = false; // «Prefiero pagar en la app»: muestra la descarga
-
 function purchaseUrl() {
   if (!WEB_PURCHASE_LINK || !state.account || !accountUid) return null;
   return WEB_PURCHASE_LINK.replace('{uid}', encodeURIComponent(accountUid));
@@ -1678,13 +1677,14 @@ function renderPaywall() {
     state.reachedPaywall = true;
     save();
   }
-  const url = !payInApp && purchaseUrl();
+  const url = purchaseUrl();
 
   // Pago en la web: con cuenta y con el link de Polar configurado.
   if (url) {
     track('embudo_pago_visto', { objetivo: a.goal, nivel: a.experience });
     return {
       className: 'paywall',
+      onClose: () => { track('embudo_pago_cerrado'); go('download'); },
       body: [
         h('span', { class: 'pro-badge' }, 'KipZone Pro'),
         h('h1', { id: 'titulo' }, goal ? `Tus ${goal.short} empiezan hoy.` : 'Tu plan empieza hoy.'),
@@ -1692,7 +1692,7 @@ function renderPaywall() {
         proFeatures(),
         h('p', { class: 'note' }, `Paga, descarga la app y entra con ${state.account.provider === 'password' ? 'tu correo' : `tu cuenta de ${PROVIDER_NAMES[state.account.provider] || 'Google'}`}.`),
         h('button', { type: 'button', class: 'text-button', onclick: () => correctEmail('paywall') }, state.account?.needsPassword ? 'Corregir mi correo' : 'Usar otra cuenta'),
-        h('button', { type: 'button', class: 'text-button', onclick: () => { payInApp = true; render(); } }, 'Prefiero pagar dentro de la app'),
+        h('button', { type: 'button', class: 'text-button', onclick: () => go('download') }, 'Prefiero pagar dentro de la app'),
       ],
       custom: [
         h('a', {
@@ -1723,6 +1723,24 @@ function renderPaywall() {
       answersSummary(),
     ],
     custom: storeButtons('Descarga gratis · Activas Pro dentro de la app'),
+  };
+}
+
+// Al cerrar el pago con la X: descarga la app sin pagar aquí. La semana gratis
+// es la que ofrece la app al activar Pro (ver la portada de pro.kipzone.run).
+function renderDownload() {
+  const goal = goalOf();
+  track('embudo_descarga_vista', { objetivo: state.answers.goal, nivel: state.answers.experience });
+  return {
+    className: 'intro benefit download',
+    body: [
+      h('div', { class: 'device-window', 'aria-hidden': 'true' },
+        h('div', { class: 'device' }, h('img', { src: '../assets/app/hoy.webp', alt: '' }))),
+      h('h1', { id: 'titulo' }, 'Pruébalo gratis en la app.'),
+      h('p', { class: 'lead' }, `${goal ? `Tu plan de ${goal.short}` : 'Tu plan'} te espera. La primera semana de Pro es gratis.`),
+      state.account && h('p', { class: 'note' }, `Entra con ${accountLabel(state.account)}.${state.account.needsPassword ? ' Crea tu contraseña con el enlace que te enviamos.' : ''}`),
+    ],
+    custom: storeButtons('Descarga gratis · Cancela cuando quieras'),
   };
 }
 
@@ -1773,6 +1791,7 @@ function renderSavedAnswers() {
 const screenEl = document.querySelector('[data-screen]');
 const actionsEl = document.querySelector('[data-actions]');
 const backEl = document.querySelector('[data-back]');
+const closeEl = document.querySelector('[data-close]');
 const barTitle = document.querySelector('[data-bar-title]');
 const brandEl = document.querySelector('[data-brand]');
 const progressEl = document.querySelector('[data-progress]');
@@ -1834,6 +1853,7 @@ function resumePlan() {
 function resumeStep() {
   const pending = questions().find((q) => !done[q.id]());
   if (pending) return pending.id;
+  if (savedStep === 'download') return 'paywall';
   return ['summary', 'paywall'].includes(savedStep) && active().some((s) => s.id === savedStep) ? savedStep : 'summary';
 }
 
@@ -1937,6 +1957,9 @@ function paint(screen, view) {
   barTitle.textContent = showProgress ? `${percent}%` : '';
   brandEl.hidden = showProgress;
   backEl.style.visibility = screen.kind === 'cover' || screen.kind === 'loading' || screen.id === 'saved' || screen.id === 'done' ? 'hidden' : 'visible';
+
+  closeEl.hidden = !view.onClose;
+  closeEl.onclick = view.onClose || null;
 
   screenEl.className = `screen ${view.className || screen.kind}${goingBack ? ' is-back' : ''}${sameScreen ? ' is-same' : ''}`;
   screenEl.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
