@@ -25,8 +25,8 @@ publica esta carpeta (`.assetsignore`).
   (`quick` en `plan/firebase-respuestas.js`) y Firebase envía el correo de
   restablecer contraseña para que la persona cree la suya.
 - Ahí «Continuar con Apple» y «Continuar con Google» van y vuelven por la página
-  de cada uno (`startAccess` en `plan/plan.js`). Están ocultos: se ven con
-  `/plan/?google=1` hasta poner `ACCESO_EN_INSTAGRAM = true`. `worker.js` solo
+  de cada uno (`startAccess` en `plan/plan.js`). Salen en Instagram; en Facebook
+  y TikTok, solo con `/plan/?google=1`. `worker.js` solo
   recibe la vuelta de Apple en `/plan/apple/`.
 
 ## Publicar
