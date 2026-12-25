@@ -1029,6 +1029,7 @@ const SCREENS = [
 
   { id: 'summary', kind: 'summary', render: renderPlan },
   { id: 'paywall', kind: 'paywall', render: renderPaywall },
+  { id: 'trial', kind: 'paywall', render: renderTrial },
   { id: 'download', kind: 'paywall', render: renderDownload },
 ];
 
@@ -1698,10 +1699,10 @@ function renderPaywall() {
         h('button', { type: 'button', class: 'text-button', onclick: () => go('download') }, 'Prefiero pagar dentro de la app'),
       ],
       custom: [
-        h('a', {
+        h('button', {
+          type: 'button',
           class: 'cta',
-          href: url,
-          onclick: () => { track('embudo_pago_click'); send({ storeClick: 'web_checkout' }, true); },
+          onclick: () => { track('embudo_activar_click'); go('trial'); },
         }, 'Activar KipZone Pro'),
         h('p', { class: 'actions-note' }, 'Pago seguro con tarjeta · Cancela cuando quieras'),
       ],
@@ -1726,6 +1727,35 @@ function renderPaywall() {
       answersSummary(),
     ],
     custom: storeButtons('Descarga gratis · Activas Pro dentro de la app'),
+  };
+}
+
+// Semana gratis: una pantalla corta antes del pago de Polar.
+// Los 7 días gratis se configuran en cada producto de Polar (Free Trial).
+// Polar avisa por correo 3 días antes de que termine la prueba.
+function renderTrial() {
+  const url = purchaseUrl();
+  if (!url) return renderDownload();
+  track('embudo_prueba_vista', { objetivo: state.answers.goal, nivel: state.answers.experience });
+  return {
+    className: 'paywall',
+    onClose: () => { track('embudo_pago_cerrado'); go('download'); },
+    body: [
+      h('span', { class: 'pro-badge' }, 'KipZone Pro'),
+      h('h1', { id: 'titulo' }, 'Pruébalo 7 días gratis.'),
+      h('ul', { class: 'features' },
+        feature('calendar', 'Hoy no pagas nada', 'Tu semana gratis empieza hoy.'),
+        feature('none', 'Cancela cuando quieras', 'Si cancelas antes del día 7, no se te cobra.'),
+        feature('flag', 'Te avisamos antes', 'Te llega un correo antes de que termine tu semana.')),
+    ],
+    custom: [
+      h('a', {
+        class: 'cta',
+        href: url,
+        onclick: () => { track('embudo_pago_click'); send({ storeClick: 'web_checkout' }, true); },
+      }, 'Empezar mis 7 días gratis'),
+      h('p', { class: 'actions-note' }, 'Pago seguro con Polar · Tarjeta o Google Pay'),
+    ],
   };
 }
 
@@ -1856,7 +1886,7 @@ function resumePlan() {
 function resumeStep() {
   const pending = questions().find((q) => !done[q.id]());
   if (pending) return pending.id;
-  if (savedStep === 'download') return 'paywall';
+  if (savedStep === 'download' || savedStep === 'trial') return 'paywall';
   return ['summary', 'paywall'].includes(savedStep) && active().some((s) => s.id === savedStep) ? savedStep : 'summary';
 }
 
