@@ -40,10 +40,14 @@
         <h1 id="titulo">Pruébalo <span>gratis.</span></h1>
         <p class="lead">Hoy no pagas nada. Cancela cuando quieras.</p>
       </div>
+      <div class="trial-plans" role="radiogroup" aria-label="Elige tu plan">
+        <button type="button" class="trial-plan" role="radio" aria-checked="true"><span class="trial-plan-top"><b>Anual</b><span class="trial-save">Ahorra 50%</span></span><span class="trial-plan-price"><s>CLP 59.880</s><span>CLP 29.990/año</span></span><small>sale a CLP 2.499/mes</small></button>
+        <button type="button" class="trial-plan" role="radio" aria-checked="false"><span class="trial-plan-top"><b>Mensual</b></span><span class="trial-plan-price"><span>CLP 4.990/mes</span></span><small>sin permanencia</small></button>
+      </div>
       <ol class="trial-card">
         <li class="trial-step"><span class="trial-node"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11V8a4 4 0 0 1 7.5-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><small>Hoy</small><b>Todo KipZone Pro, sin pagar</b><p>Tu plan, tu reloj y la fuerza, desde ya.</p></div></li>
         <li class="trial-step"><span class="trial-node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><small>Día 4</small><b>Te avisamos por correo</b><p>Te recordamos que tu semana está por terminar.</p></div></li>
-        <li class="trial-step"><span class="trial-node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><small>Día 7</small><b>Empieza tu suscripción</b><p>Si cancelas antes, no se te cobra nada.</p></div></li>
+        <li class="trial-step"><span class="trial-node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><small>Día 7</small><b>Empieza tu suscripción</b><p>CLP 29.990 al año. Si cancelas antes, no se te cobra nada.</p></div></li>
       </ol>
     </main>
     <footer class="actions">
@@ -51,5 +55,8 @@
       <p class="actions-note trial-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Pago seguro con Polar · Tarjeta o Google Pay</p>
     </footer>
   </div>
+<script>
+document.querySelectorAll('.trial-plan').forEach((b)=>b.addEventListener('click',()=>{document.querySelectorAll('.trial-plan').forEach((x)=>x.setAttribute('aria-checked',String(x===b)));}));
+</script>
 </body>
 </html>

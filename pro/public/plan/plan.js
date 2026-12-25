@@ -39,6 +39,32 @@ const PROOF = {
 // Vacío = pago web en pausa: el plan lleva a descargar la app.
 const WEB_PURCHASE_LINK = 'https://buy.polar.sh/polar_cl_DO6AYtvnOmHcYhEvg0IwjzXlLr2t6aKmloE8F1BWujX?reference_id={uid}';
 
+// Productos de Polar (Catalog > Products > ⋮ > Copy product ID). Sirven para
+// que el plan elegido en la web quede marcado en el pago.
+const POLAR_PRODUCTS = {
+  annual: '30bd956e-65dd-49c2-8257-03820d0f3e52',
+  monthly: '',
+};
+
+// Precios que cobra Polar en cada moneda: [mensual, anual]. DEBEN ser los
+// mismos que están en Polar (Catalog > Products). Si cambias un precio en
+// Polar, cámbialo aquí también. Los países sin moneda propia pagan en USD.
+const WEB_PRICES = {
+  USD: [4.99, 29.99],
+  CLP: [4990, 29990],
+  ARS: [8013.20, 33159.10],
+  BOB: [36.99, 154.99],
+  BRL: [27.99, 114.99],
+  COP: [18000, 76000],
+  CRC: [2400, 10000],
+  MXN: [109, 445],
+  PEN: [17.99, 74.99],
+  PYG: [30000, 125000],
+};
+// Monedas que se muestran sin decimales.
+const NO_CENTS = new Set(['CLP', 'COP', 'CRC', 'PYG']);
+const COUNTRY_CURRENCY = { CL: 'CLP', AR: 'ARS', BO: 'BOB', BR: 'BRL', CO: 'COP', CR: 'CRC', MX: 'MXN', PE: 'PEN', PY: 'PYG' };
+
 // «Continuar con Apple» y «Continuar con Google» dentro de Instagram.
 // En Facebook y TikTok no están probados: ahí solo salen con /plan/?google=1.
 // Direcciones de vuelta que deben estar autorizadas:
@@ -1666,9 +1692,12 @@ function answersSummary() {
     h('dl', {}, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])));
 }
 
-function purchaseUrl() {
+function purchaseUrl(plan) {
   if (!WEB_PURCHASE_LINK || !state.account || !accountUid) return null;
-  const url = WEB_PURCHASE_LINK.replace('{uid}', encodeURIComponent(accountUid));
+  let url = WEB_PURCHASE_LINK.replace('{uid}', encodeURIComponent(accountUid));
+  // El plan elegido en la web queda marcado en el pago de Polar.
+  const productId = plan && POLAR_PRODUCTS[plan];
+  if (productId) url += `&product_id=${encodeURIComponent(productId)}`;
   // El correo de su cuenta llega ya escrito en el pago de Polar.
   const email = state.account.email;
   return email ? `${url}&customer_email=${encodeURIComponent(email)}` : url;
@@ -1733,10 +1762,42 @@ function renderPaywall() {
 // Semana gratis: una pantalla corta antes del pago de Polar.
 // Los 7 días gratis se configuran en cada producto de Polar (Free Trial).
 // Polar avisa por correo 3 días antes de que termine la prueba.
+// País y moneda de la visita (los mismos que usa Polar para cobrar).
+let visitCurrency = null;
+let visitCurrencyLoading = false;
+function loadVisitCurrency() {
+  if (visitCurrency || visitCurrencyLoading) return;
+  visitCurrencyLoading = true;
+  fetch('/plan/pais/', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}))
+    .then((data) => {
+      visitCurrency = COUNTRY_CURRENCY[data && data.country] || 'USD';
+      if (state.step === 'trial') render();
+    });
+}
+
+function money(amount, currency) {
+  const whole = Number.isInteger(amount);
+  return new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'code',
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(amount).replace(/\u00a0/g, ' ');
+}
+
+let trialPlan = 'annual';
+
 function renderTrial() {
-  const url = purchaseUrl();
+  const url = purchaseUrl(trialPlan);
   if (!url) return renderDownload();
-  track('embudo_prueba_vista', { objetivo: state.answers.goal, nivel: state.answers.experience });
+  if (state.trialSeen !== true) {
+    state.trialSeen = true;
+    track('embudo_prueba_vista', { objetivo: state.answers.goal, nivel: state.answers.experience });
+  }
+  loadVisitCurrency();
   const icon = (paths) => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     el.setAttribute('viewBox', '0 0 24 24');
@@ -1749,6 +1810,25 @@ function renderTrial() {
   const BELL = `<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4a2 2 0 0 0 4 0" ${stroke}/>`;
   const STAR = `<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z" ${stroke}/>`;
   const LOCK = `<rect x="5" y="11" width="14" height="10" rx="2.5" ${stroke}/><path d="M8 11V8a4 4 0 0 1 8 0v3" ${stroke}/>`;
+
+  // Precios en la moneda de la visita, con el mismo modelo que la app:
+  // anual con «Ahorra N%», el mensual × 12 tachado y «sale a X/mes».
+  const cur = visitCurrency;
+  const [monthly, annual] = cur ? WEB_PRICES[cur] : [null, null];
+  const save = cur ? Math.round((1 - annual / (monthly * 12)) * 100) : 0;
+  const pick = (plan) => () => { trialPlan = plan; render(); };
+  const planCard = (plan, title, badge, price, strike, sub) => h('button', {
+    type: 'button',
+    class: 'trial-plan',
+    role: 'radio',
+    'aria-checked': String(trialPlan === plan),
+    onclick: pick(plan),
+  },
+    h('span', { class: 'trial-plan-top' }, h('b', {}, title), badge && h('span', { class: 'trial-save' }, badge)),
+    h('span', { class: 'trial-plan-price' }, strike && h('s', {}, strike), h('span', {}, price || '…')),
+    sub && h('small', {}, sub));
+  const chosenPrice = cur ? (trialPlan === 'annual' ? `${money(annual, cur)} al año` : `${money(monthly, cur)} al mes`) : '';
+
   const step = (svgPaths, when, title, text) => h('li', { class: 'trial-step' },
     h('span', { class: 'trial-node' }, icon(svgPaths)),
     h('div', {}, h('small', {}, when), h('b', {}, title), h('p', {}, text)));
@@ -1760,16 +1840,21 @@ function renderTrial() {
         h('div', { class: 'trial-days', 'aria-hidden': 'true' }, h('div', {}, h('b', {}, '7'), h('small', {}, 'días gratis'))),
         h('h1', { id: 'titulo' }, 'Pruébalo ', h('span', {}, 'gratis.')),
         h('p', { class: 'lead' }, 'Hoy no pagas nada. Cancela cuando quieras.')),
+      h('div', { class: 'trial-plans', role: 'radiogroup', 'aria-label': 'Elige tu plan' },
+        planCard('annual', 'Anual', save > 0 ? `Ahorra ${save}%` : null,
+          cur && `${money(annual, cur)}/año`, cur && save > 0 && money(monthly * 12, cur),
+          cur && `sale a ${money(NO_CENTS.has(cur) ? Math.round(annual / 12) : Math.round(annual / 12 * 100) / 100, cur)}/mes`),
+        planCard('monthly', 'Mensual', null, cur && `${money(monthly, cur)}/mes`, null, 'sin permanencia')),
       h('ol', { class: 'trial-card' },
         step(UNLOCK, 'Hoy', 'Todo KipZone Pro, sin pagar', 'Tu plan, tu reloj y la fuerza, desde ya.'),
         step(BELL, 'Día 4', 'Te avisamos por correo', 'Te recordamos que tu semana está por terminar.'),
-        step(STAR, 'Día 7', 'Empieza tu suscripción', 'Si cancelas antes, no se te cobra nada.')),
+        step(STAR, 'Día 7', 'Empieza tu suscripción', chosenPrice ? `${chosenPrice}. Si cancelas antes, no se te cobra nada.` : 'Si cancelas antes, no se te cobra nada.')),
     ],
     custom: [
       h('a', {
         class: 'cta trial-cta',
         href: url,
-        onclick: () => { track('embudo_pago_click'); send({ storeClick: 'web_checkout' }, true); },
+        onclick: () => { track('embudo_pago_click', { plan: trialPlan }); send({ storeClick: 'web_checkout' }, true); },
       }, 'Empezar mis 7 días gratis'),
       h('p', { class: 'actions-note trial-note' }, icon(LOCK), 'Pago seguro con Polar · Tarjeta o Google Pay'),
     ],

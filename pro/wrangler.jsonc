@@ -8,12 +8,12 @@
   "observability": {
     "enabled": true
   },
-  // Solo atiende la vuelta de Apple; el resto son archivos estáticos.
+  // Atiende la vuelta de Apple y el país de la visita; el resto son archivos estáticos.
   "main": "./worker.js",
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/plan/apple/"]
+    "run_worker_first": ["/plan/apple/", "/plan/pais/"]
   },
   "routes": [
     { "pattern": "pro.kipzone.run", "custom_domain": true }

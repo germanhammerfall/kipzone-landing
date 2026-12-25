@@ -740,3 +740,39 @@ h1 + .field-label { margin-top: 24px; }
 @keyframes trial-line { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes trial-shine { 0%, 60% { left: -40%; } 100% { left: 120%; } }
 @media (prefers-reduced-motion: reduce) { .trial-step { opacity: 1; } }
+
+/* Planes con precio (mismo modelo que la app) */
+.trial .trial-hero { margin-bottom: 22px; }
+.trial .trial-days { width: 84px; height: 84px; margin-bottom: 16px; }
+.trial .trial-days b { font-size: 38px; }
+.trial .trial-days small { font-size: 10px; }
+.trial-plans { display: grid; gap: 10px; margin-bottom: 16px; }
+.trial-plan {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px solid var(--separator);
+  border-radius: 18px;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .2s ease, background-color .2s ease, transform .15s ease;
+  animation: trial-up .5s ease-out both;
+}
+.trial-plan:nth-child(2) { animation-delay: .08s; }
+.trial-plan:active { transform: scale(.985); }
+.trial-plan[aria-checked="true"] { border-color: var(--accent); background: rgba(212, 245, 0, .07); }
+.trial-plan-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.trial-plan-top b { font-size: 17px; font-weight: 700; }
+.trial-save {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.trial-plan-price { display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 600; }
+.trial-plan-price s { color: var(--label-3); font-weight: 400; }
+.trial-plan small { color: var(--label-2); font-size: 13px; }
