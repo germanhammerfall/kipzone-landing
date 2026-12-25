@@ -1790,6 +1790,7 @@ function money(amount, currency) {
 
 let trialPlan = 'annual';
 
+
 function renderTrial() {
   const url = purchaseUrl(trialPlan);
   if (!url) return renderDownload();
@@ -1827,7 +1828,11 @@ function renderTrial() {
     h('span', { class: 'trial-plan-top' }, h('b', {}, title), badge && h('span', { class: 'trial-save' }, badge)),
     h('span', { class: 'trial-plan-price' }, strike && h('s', {}, strike), h('span', {}, price || '…')),
     sub && h('small', {}, sub));
-  const chosenPrice = cur ? (trialPlan === 'annual' ? `${money(annual, cur)} al año` : `${money(monthly, cur)} al mes`) : '';
+  // Solo el anual tiene 7 días gratis; el mensual se cobra desde hoy.
+  const isAnnual = trialPlan === 'annual';
+  const chosenPrice = cur ? (isAnnual ? `${money(annual, cur)} al año` : `${money(monthly, cur)} al mes`) : '';
+  const CARD = `<rect x="3" y="6" width="18" height="13" rx="2.5" ${stroke}/><path d="M3 10h18M7 15h3" ${stroke}/>`;
+  const REPEAT = `<path d="M17 2.5 20 5.5 17 8.5M4 11V9.5a4 4 0 0 1 4-4h12M7 21.5 4 18.5l3-3M20 13v1.5a4 4 0 0 1-4 4H4" ${stroke}/>`;
 
   const step = (svgPaths, when, title, text) => h('li', { class: 'trial-step' },
     h('span', { class: 'trial-node' }, icon(svgPaths)),
@@ -1837,25 +1842,34 @@ function renderTrial() {
     onClose: () => { track('embudo_pago_cerrado'); go('download'); },
     body: [
       h('div', { class: 'trial-hero' },
-        h('div', { class: 'trial-days', 'aria-hidden': 'true' }, h('div', {}, h('b', {}, '7'), h('small', {}, 'días gratis'))),
-        h('h1', { id: 'titulo' }, 'Pruébalo ', h('span', {}, 'gratis.')),
-        h('p', { class: 'lead' }, 'Hoy no pagas nada. Cancela cuando quieras.')),
+        h('div', { class: 'trial-days', 'aria-hidden': 'true' }, isAnnual
+          ? h('div', {}, h('b', {}, '7'), h('small', {}, 'días gratis'))
+          : h('div', {}, h('b', {}, 'Pro'), h('small', {}, 'desde hoy'))),
+        isAnnual
+          ? h('h1', { id: 'titulo' }, 'Pruébalo ', h('span', {}, 'gratis.'))
+          : h('h1', { id: 'titulo' }, 'Empieza ', h('span', {}, 'hoy.')),
+        h('p', { class: 'lead' }, isAnnual ? 'Con el plan anual, hoy no pagas nada.' : 'Sin permanencia. Cancela cuando quieras.')),
       h('div', { class: 'trial-plans', role: 'radiogroup', 'aria-label': 'Elige tu plan' },
         planCard('annual', 'Anual', save > 0 ? `Ahorra ${save}%` : null,
           cur && `${money(annual, cur)}/año`, cur && save > 0 && money(monthly * 12, cur),
           cur && `sale a ${money(NO_CENTS.has(cur) ? Math.round(annual / 12) : Math.round(annual / 12 * 100) / 100, cur)}/mes`),
-        planCard('monthly', 'Mensual', null, cur && `${money(monthly, cur)}/mes`, null, 'sin permanencia')),
-      h('ol', { class: 'trial-card' },
-        step(UNLOCK, 'Hoy', 'Todo KipZone Pro, sin pagar', 'Tu plan, tu reloj y la fuerza, desde ya.'),
-        step(BELL, 'Día 4', 'Te avisamos por correo', 'Te recordamos que tu semana está por terminar.'),
-        step(STAR, 'Día 7', 'Empieza tu suscripción', chosenPrice ? `${chosenPrice}. Si cancelas antes, no se te cobra nada.` : 'Si cancelas antes, no se te cobra nada.')),
+        // Sin el código del producto mensual no se ofrece aquí (Polar abriría el anual).
+        POLAR_PRODUCTS.monthly && planCard('monthly', 'Mensual', null, cur && `${money(monthly, cur)}/mes`, null, 'sin permanencia')),
+      isAnnual
+        ? h('ol', { class: 'trial-card' },
+          step(UNLOCK, 'Hoy', 'Todo KipZone Pro, sin pagar', 'Tu plan, tu reloj y la fuerza, desde ya.'),
+          step(BELL, 'Día 4', 'Te avisamos por correo', 'Te recordamos que tu semana está por terminar.'),
+          step(STAR, 'Día 7', 'Empieza tu suscripción', chosenPrice ? `${chosenPrice}. Si cancelas antes, no se te cobra nada.` : 'Si cancelas antes, no se te cobra nada.'))
+        : h('ol', { class: 'trial-card' },
+          step(CARD, 'Hoy', chosenPrice ? `Pagas ${chosenPrice}` : 'Pagas tu primer mes', 'Y tienes todo KipZone Pro desde ya.'),
+          step(REPEAT, 'Cada mes', 'Se renueva solo', 'Cancela cuando quieras, sin permanencia.')),
     ],
     custom: [
       h('a', {
         class: 'cta trial-cta',
         href: url,
         onclick: () => { track('embudo_pago_click', { plan: trialPlan }); send({ storeClick: 'web_checkout' }, true); },
-      }, 'Empezar mis 7 días gratis'),
+      }, isAnnual ? 'Empezar mis 7 días gratis' : 'Activar plan mensual'),
       h('p', { class: 'actions-note trial-note' }, icon(LOCK), 'Pago seguro con Polar · Tarjeta o Google Pay'),
     ],
   };
