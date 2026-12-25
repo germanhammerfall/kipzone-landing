@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=1';
+import * as E from './engine.js?v=2';
 import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=10';
 
 // =====================================================================
@@ -302,6 +302,8 @@ const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 const goalOf = (ans = state.answers) => GOALS.find((g) => g.value === ans.goal);
+// Días mínimos de carrera: 2 para 5K, 10K, empezar y volver; 3 para 21K y 42K (mínimo del motor de carrera de la app).
+const minRunDays = (ans = state.answers) => (goalOf(ans)?.race ? 3 : 2);
 const isRaceGoal = (ans = state.answers) => goalOf(ans)?.race === true;
 
 // Minutos que corre hoy por semana (salidas × minutos por salida).
@@ -759,7 +761,7 @@ const SCREENS = [
     render: () => ({
       body: [
         header('Tu plan', '¿Cuántos días a la semana te gustaría correr?'),
-        chips([3, 4, 5, 6], { label: String, tall: true, selected: (v) => v === state.answers.weeklySessions, onPick: (v) => choose((x) => { x.weeklySessions = v; }), aria: 'Días por semana' }),
+        chips([2, 3, 4, 5, 6], { label: String, tall: true, enabled: (v) => v >= minRunDays(), selected: (v) => v === state.answers.weeklySessions, onPick: (v) => choose((x) => { x.weeklySessions = v; }), aria: 'Días por semana' }),
         hint('Con 3 o 4 días ya se progresa.'),
       ],
     }),
@@ -1206,6 +1208,7 @@ function checkPlan(a = state.answers) {
       ],
     };
   }
+  if ((a.weeklySessions || 0) < 3) return { message: `Para ${goal.short} necesitas al menos 3 días por semana para correr.`, fixes: [{ label: 'Elegir los días', step: 'frequency' }, { label: `Preparar ${shorterLabel}`, apply: (x) => switchGoal(x, shorter) }] };
   const weeks = planWeeks(a);
   if (weeks == null) return { message: 'Elige la fecha de tu carrera.', fixes: [{ label: 'Elegir la fecha de la carrera', step: 'race' }] };
   if (weeks < goal.minWeeks) {
@@ -1969,7 +1972,7 @@ const done = {
   level: () => !!state.answers.experience,
   current: () => { const a = state.answers; return a.currentDays != null && (a.currentDays === 0 || a.minutesPerRun != null); },
   reference: () => { const a = state.answers; return a.referenceUnknown || paceOk(referenceSeconds(), a.referenceMeters); },
-  frequency: () => (state.answers.weeklySessions || 0) >= 3,
+  frequency: () => (state.answers.weeklySessions || 0) >= minRunDays(),
   available: () => state.answers.availableDays.length >= (state.answers.weeklySessions || 3),
   longRun: () => state.answers.longRunAnswered,
   start: () => validDate(state.answers.startDate),

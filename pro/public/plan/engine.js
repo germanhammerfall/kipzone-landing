@@ -375,7 +375,7 @@ export function buildWeek(answers, week = 0) {
   const plan = new Map();
 
   if (level === 'start') {
-    const days = separated(offsets, Math.min(3, offsets.length));
+    const days = separated(offsets, Math.min(3, answers.maxSessions || 3, offsets.length));
     days.forEach((d, i) => plan.set(d, startRun(week, i, ref)));
   } else if (level === 'base') {
     const r = RECIPES['support-6x5'];
@@ -388,7 +388,7 @@ export function buildWeek(answers, week = 0) {
     const easyCount = count - 1;
     const easy = easyCount === 0 ? 0 : floorMinutes((budget - q) / easyCount);
     for (const d of days) {
-      plan.set(d, roles.get(d) === 'support' ? qualitySession(r, reps, ref) : easySession(Math.max(EASY_MINIMUM, easy), false, ref));
+      plan.set(d, roles.get(d) === 'support' ? qualitySession(r, reps, ref) : easySession(Math.min(LONG_HIGH, Math.max(EASY_MINIMUM, easy)), false, ref));
     }
   } else {
     const count = Math.min(answers.maxSessions, offsets.length);
