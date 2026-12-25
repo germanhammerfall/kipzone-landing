@@ -566,18 +566,18 @@ const INTRO = {
     title: 'Empieza con una vuelta a la manzana',
     intro: 'Conquista territorios con KipZone. Tu plan adapta el método noruego a tus primeros pasos, alternando caminatas y trote suave.',
     slides: [
-      ['preguntas', 'De un minuto a treinta', 'El plan está pensado para que en 9 semanas corras 30 minutos seguidos, a tu ritmo.'],
-      ['hoy', 'Descansar también es entrenar', 'Tres salidas por semana y días libres para recuperarte.'],
-      ['map', 'Tu barrio, tu territorio', 'Cierra un circuito mientras corres y conquista ese pedazo del mapa.'],
+      ['preguntas', 'Un plan hecho con tus respuestas', 'Tus días, tus minutos y tu nivel. Nada genérico.'],
+      ['hoy', 'Tu sesión de hoy, en tu reloj', 'Cuánto correr, a qué ritmo y cuándo descansar, directo en tu Garmin o Apple Watch.'],
+      ['map', 'Conquista territorios de tu ciudad', 'Una motivación extra para salir a correr.'],
     ],
   },
   return: {
     title: 'Vuelve a correr a tu ritmo',
     intro: 'Recupera el hábito conquistando territorios en KipZone. Adaptamos el método noruego a lo que corres hoy.',
     slides: [
-      ['preguntas', 'Sin castigarte por la pausa', 'Si hoy no corres, empiezas alternando caminata y trote. Si ya volviste, seguimos desde tus minutos actuales.'],
-      ['hoy', 'Una rutina que puedes sostener', 'Eliges tus días. La app te dice qué toca hoy, o si toca descansar.'],
-      ['map', 'Un motivo para salir', 'Cierra un circuito cerca de casa y conquista ese territorio en el mapa.'],
+      ['preguntas', 'Un plan hecho con tus respuestas', 'Tus días, tus minutos y tu nivel. Nada genérico.'],
+      ['hoy', 'Tu sesión de hoy, en tu reloj', 'Cuánto correr, a qué ritmo y cuándo descansar, directo en tu Garmin o Apple Watch.'],
+      ['map', 'Conquista territorios de tu ciudad', 'Una motivación extra para salir a correr.'],
     ],
   },
 };
