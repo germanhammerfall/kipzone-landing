@@ -43,7 +43,7 @@ const WEB_PURCHASE_LINK = 'https://buy.polar.sh/polar_cl_DO6AYtvnOmHcYhEvg0IwjzX
 // que el plan elegido en la web quede marcado en el pago.
 const POLAR_PRODUCTS = {
   annual: '30bd956e-65dd-49c2-8257-03820d0f3e52',
-  monthly: '',
+  monthly: 'd604018e-5999-4177-af76-77b6c63e6882',
 };
 
 // Precios que cobra Polar en cada moneda: [mensual, anual]. DEBEN ser los
