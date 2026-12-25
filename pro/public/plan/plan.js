@@ -1737,24 +1737,41 @@ function renderTrial() {
   const url = purchaseUrl();
   if (!url) return renderDownload();
   track('embudo_prueba_vista', { objetivo: state.answers.goal, nivel: state.answers.experience });
+  const icon = (paths) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    el.setAttribute('viewBox', '0 0 24 24');
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = paths;
+    return el;
+  };
+  const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  const UNLOCK = `<rect x="5" y="11" width="14" height="10" rx="2.5" ${stroke}/><path d="M8 11V8a4 4 0 0 1 7.5-2" ${stroke}/>`;
+  const BELL = `<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4a2 2 0 0 0 4 0" ${stroke}/>`;
+  const STAR = `<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z" ${stroke}/>`;
+  const LOCK = `<rect x="5" y="11" width="14" height="10" rx="2.5" ${stroke}/><path d="M8 11V8a4 4 0 0 1 8 0v3" ${stroke}/>`;
+  const step = (svgPaths, when, title, text) => h('li', { class: 'trial-step' },
+    h('span', { class: 'trial-node' }, icon(svgPaths)),
+    h('div', {}, h('small', {}, when), h('b', {}, title), h('p', {}, text)));
   return {
-    className: 'paywall',
+    className: 'paywall trial',
     onClose: () => { track('embudo_pago_cerrado'); go('download'); },
     body: [
-      h('span', { class: 'pro-badge' }, 'KipZone Pro'),
-      h('h1', { id: 'titulo' }, 'Pruébalo 7 días gratis.'),
-      h('ul', { class: 'features' },
-        feature('calendar', 'Hoy no pagas nada', 'Tu semana gratis empieza hoy.'),
-        feature('none', 'Cancela cuando quieras', 'Si cancelas antes del día 7, no se te cobra.'),
-        feature('flag', 'Te avisamos antes', 'Te llega un correo antes de que termine tu semana.')),
+      h('div', { class: 'trial-hero' },
+        h('div', { class: 'trial-days', 'aria-hidden': 'true' }, h('div', {}, h('b', {}, '7'), h('small', {}, 'días gratis'))),
+        h('h1', { id: 'titulo' }, 'Pruébalo ', h('span', {}, 'gratis.')),
+        h('p', { class: 'lead' }, 'Hoy no pagas nada. Cancela cuando quieras.')),
+      h('ol', { class: 'trial-card' },
+        step(UNLOCK, 'Hoy', 'Todo KipZone Pro, sin pagar', 'Tu plan, tu reloj y la fuerza, desde ya.'),
+        step(BELL, 'Día 4', 'Te avisamos por correo', 'Te recordamos que tu semana está por terminar.'),
+        step(STAR, 'Día 7', 'Empieza tu suscripción', 'Si cancelas antes, no se te cobra nada.')),
     ],
     custom: [
       h('a', {
-        class: 'cta',
+        class: 'cta trial-cta',
         href: url,
         onclick: () => { track('embudo_pago_click'); send({ storeClick: 'web_checkout' }, true); },
       }, 'Empezar mis 7 días gratis'),
-      h('p', { class: 'actions-note' }, 'Pago seguro con Polar · Tarjeta o Google Pay'),
+      h('p', { class: 'actions-note trial-note' }, icon(LOCK), 'Pago seguro con Polar · Tarjeta o Google Pay'),
     ],
   };
 }

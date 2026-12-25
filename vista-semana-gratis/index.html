@@ -34,18 +34,21 @@
         <button class="back close" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       </div>
     </header>
-    <main class="screen paywall">
-      <span class="pro-badge">KipZone Pro</span>
-      <h1 id="titulo">Pruébalo 7 días gratis.</h1>
-      <ul class="features">
-        <li class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div><b>Hoy no pagas nada</b><p>Tu semana gratis empieza hoy.</p></div></li>
-        <li class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 18 18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><div><b>Cancela cuando quieras</b><p>Si cancelas antes del día 7, no se te cobra.</p></div></li>
-        <li class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Te avisamos antes</b><p>Te llega un correo antes de que termine tu semana.</p></div></li>
-      </ul>
+    <main class="screen paywall trial">
+      <div class="trial-hero">
+        <div class="trial-days" aria-hidden="true"><div><b>7</b><small>días gratis</small></div></div>
+        <h1 id="titulo">Pruébalo <span>gratis.</span></h1>
+        <p class="lead">Hoy no pagas nada. Cancela cuando quieras.</p>
+      </div>
+      <ol class="trial-card">
+        <li class="trial-step"><span class="trial-node"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11V8a4 4 0 0 1 7.5-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><small>Hoy</small><b>Todo KipZone Pro, sin pagar</b><p>Tu plan, tu reloj y la fuerza, desde ya.</p></div></li>
+        <li class="trial-step"><span class="trial-node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><small>Día 4</small><b>Te avisamos por correo</b><p>Te recordamos que tu semana está por terminar.</p></div></li>
+        <li class="trial-step"><span class="trial-node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><small>Día 7</small><b>Empieza tu suscripción</b><p>Si cancelas antes, no se te cobra nada.</p></div></li>
+      </ol>
     </main>
     <footer class="actions">
-      <a class="cta" href="#">Empezar mis 7 días gratis</a>
-      <p class="actions-note">Pago seguro con Polar · Tarjeta o Google Pay</p>
+      <a class="cta trial-cta" href="#">Empezar mis 7 días gratis</a>
+      <p class="actions-note trial-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Pago seguro con Polar · Tarjeta o Google Pay</p>
     </footer>
   </div>
 </body>
