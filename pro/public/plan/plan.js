@@ -821,13 +821,16 @@ const SCREENS = [
       const t = todayIso();
       const tomorrow = plusDays(t, 1);
       const monday = plusDays(t, ((8 - weekday(t) - 1) % 7) + 1);
-      const quick = [t, tomorrow, monday];
+      // Los domingos, «Mañana» ya es el próximo lunes: se muestra una sola vez.
+      const options = [['Hoy', t], ['Mañana', tomorrow], ['Próximo lunes', monday]]
+        .filter(([, date], i, all) => all.findIndex(([, d]) => d === date) === i);
+      const quick = options.map(([, date]) => date);
       const custom = validDate(a.startDate) && !quick.includes(a.startDate);
       return {
         body: [
           header('Tu plan', '¿Cuándo quieres empezar tu plan?'),
           list(
-            [['Hoy', t], ['Mañana', tomorrow], ['Próximo lunes', monday]].map(([label, date]) =>
+            options.map(([label, date]) =>
               row({ icon: 'calendar', label, sub: longDate(date), checked: a.startDate === date, onClick: () => choose((x) => { x.startDate = date; }) })),
             datePickerRow({ label: custom ? capital(longDate(a.startDate)) : 'Elegir otra fecha', sub: custom ? 'Otra fecha' : null, checked: custom, min: t, max: plusDays(t, 183), value: a.startDate || t, onPick: (v) => choose((x) => { x.startDate = v; }) })),
         ],
