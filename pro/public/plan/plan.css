@@ -329,6 +329,7 @@ body[data-kind="cover"] .cta::after { content: "→"; font-size: 22px; }
 /* Ritmos calculados al momento */
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 10px; margin-top: 16px; }
 .metrics:empty { display: none; }
+@media (max-width: 26.99rem) { .metric:nth-child(3):last-child { grid-column: 1 / -1; } }
 .metric { padding: 16px 18px; border-radius: 20px; background: var(--surface); }
 .metric small { display: block; color: var(--label-2); font-size: 13px; }
 .metric b { display: block; margin-top: 2px; font-family: var(--display); font-size: 23px; font-weight: 600; line-height: 1.15; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -465,6 +466,7 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .day-long .day-name, .day-long .day-body b { color: var(--gold); }
 .day-rest .day-body b { color: var(--label-3); font-weight: 500; }
 .plan-screen .metrics { margin-top: 0; }
+.plan-screen .ladder { margin-bottom: 28px; }
 .saved-json { padding: 16px; overflow-x: auto; white-space: pre-wrap; font-size: 13px; }
 
 /* ---- Pantallas de valor (estilo «Novedades» de Apple) ---- */
@@ -615,7 +617,12 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 @media (min-width: 48rem) {
   body:not([data-kind="cover"]) .funnel { padding-top: 24px; }
   body:is([data-kind="question"], [data-kind="value"]) .funnel { width: min(100%, 46rem); }
-  body[data-step="yourLevel"] .funnel { width: min(100%, 70rem); }
+  body[data-step="summary"] .funnel { width: min(100%, 70rem); }
+  body[data-step="summary"] .screen { padding-top: 40px; }
+  body[data-step="summary"] :is(.eyebrow, h1, .lead) { text-align: center; }
+  body[data-step="summary"] h1 { font-size: 56px; }
+  .plan-screen > :is(.plan-card, .metrics, .week, .section-title, .note) { width: min(100%, 46rem); margin-inline: auto; }
+  body[data-step="summary"] .actions > .cta { width: min(100%, 22rem); margin-inline: auto; }
   body:is([data-kind="question"], [data-kind="value"]) .screen { padding-top: 48px; text-align: center; }
   body:is([data-kind="question"], [data-kind="value"]) h1 { font-size: 56px; }
   .screen.question > :not(.eyebrow, h1, .lead), .testimonials { width: min(100%, 34rem); margin-inline: auto; }

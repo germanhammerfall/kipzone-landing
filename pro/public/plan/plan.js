@@ -691,38 +691,38 @@ const TRAINING_LEVELS = [
   { id: 'volume', name: 'Nivel Avanzado', hours: 'Más de 6 h', win: 'Potencia tu motor aeróbico', week: 'Hasta 2 sesiones de umbral por semana y más kilómetros suaves.' },
 ];
 
-function hoursText(minutes) {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return [hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ');
+// Lo que trae de verdad la semana de la persona: «2 sesiones de umbral, 1
+// rodaje suave y 1 fondo por semana». En 21K y 42K la semana cambia por fases
+// y la arma la app: ahí va el texto general.
+function weekText(week) {
+  const count = (kind) => week.sessions.filter(({ session }) => session?.kind === kind).length;
+  const quality = count('quality');
+  const easy = count('easy');
+  const long = count('long');
+  const parts = [
+    quality && plural(quality, 'sesión de umbral', 'sesiones de umbral'),
+    easy && plural(easy, 'rodaje suave', 'rodajes suaves'),
+    long && plural(long, 'fondo', 'fondos'),
+  ].filter(Boolean);
+  return `${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}` : parts[0]} por semana.`;
 }
 
-function renderLevel() {
-  const a = state.answers;
+// Los 4 planes, del más básico al más completo, con el de la persona
+// destacado. Cuál le toca sale de lo que corre hoy, igual que en la app.
+function planLadder(week) {
   const level = levelOf();
-  const mine = TRAINING_LEVELS.find((l) => l.id === level);
-  const full = ['method', 'volume'].includes(level);
-  const why = level !== 'start' ? `Corres ${hoursText(currentMinutes())} por semana`
-    : a.currentDays ? 'Estás empezando' : 'Hoy partes de cero';
-  const fit = full ? ': ya puedes entrenar el método noruego completo.' : '. Este es el método noruego, adaptado a ti.';
   const race = isRaceGoal();
-  return {
-    className: 'value level-screen',
-    body: [
-      header('Tu nivel de entrenamiento', [h('span', { class: 'accent' }, mine.name), '.'], why + fit),
-      h('ol', { class: 'ladder', 'aria-label': 'Niveles, del más básico al más completo' },
-        TRAINING_LEVELS.map((l, i) => {
-          const yours = l.id === level;
-          return h('li', { class: `rung${yours ? ' is-yours' : ''}`, 'aria-current': yours ? 'true' : null },
-            h('span', { class: 'rung-bars', 'aria-hidden': 'true' }, TRAINING_LEVELS.map((_, n) => h('i', { class: n <= i ? 'on' : '' }))),
-            h('div', { class: 'rung-text' },
-              h('div', { class: 'rung-name' }, yours && h('span', { class: 'rung-tag' }, 'Tu nivel'), h('b', {}, l.name), h('span', { class: 'rung-hours' }, l.hours, l.id !== 'start' && h('span', {}, ' por semana'))),
-              h('small', {}, (race && l.raceWin) || l.win),
-              h('p', {}, (race && l.race) || l.week)));
-        })),
-    ],
-    cta: { label: 'Continuar', onClick: next },
-  };
+  return h('ol', { class: 'ladder', 'aria-label': 'Planes, del más básico al más completo' },
+    TRAINING_LEVELS.map((l, i) => {
+      const yours = l.id === level;
+      const detail = yours && week && level !== 'start' ? weekText(week) : (race && l.race) || l.week;
+      return h('li', { class: `rung${yours ? ' is-yours' : ''}`, 'aria-current': yours ? 'true' : null },
+        h('span', { class: 'rung-bars', 'aria-hidden': 'true' }, TRAINING_LEVELS.map((_, n) => h('i', { class: n <= i ? 'on' : '' }))),
+        h('div', { class: 'rung-text' },
+          h('div', { class: 'rung-name' }, yours && h('span', { class: 'rung-tag' }, 'Tu plan'), h('b', {}, l.name), h('span', { class: 'rung-hours' }, l.hours, l.id !== 'start' && h('span', {}, ' por semana'))),
+          h('small', {}, (race && l.raceWin) || l.win),
+          h('p', {}, detail)));
+    }));
 }
 
 const SCREENS = [
@@ -825,7 +825,6 @@ const SCREENS = [
   },
 
   // ---- Resultado: el nivel que le corresponde ----
-  { id: 'yourLevel', kind: 'value', render: renderLevel },
 
   // ---- Cuenta obligatoria después de las primeras preguntas ----
   { id: 'account', kind: 'account', when: () => !accountUid && !state.deferred, render: renderAccount },
@@ -1405,6 +1404,7 @@ function renderPlan() {
     };
   }
   const goal = goalOf();
+  const level = levelOf();
   const week = goal.race ? null : E.buildWeek(engineAnswers());
   const runDays = week ? week.sessions.filter((s) => s.session).length : Math.min(a.weeklySessions || 3, a.availableDays.length || 7);
   const strength = a.includeStrength ? (a.strengthPerWeek || 2) : 0;
@@ -1413,13 +1413,16 @@ function renderPlan() {
     ['calendar', `${planWeeks()} semanas de entrenamiento`],
     ['shoe', `${plural(runDays, 'día', 'días')} de carrera por semana`],
     strength > 0 && ['dumbbell', `${plural(strength, 'sesión', 'sesiones')} de fuerza por semana`],
-    a.longRunDay && ['flag', `Fondo los ${weekdayPlural(a.longRunDay)}`],
+    // Despegue y Base Aeróbica no llevan fondo en 5K y 10K.
+    a.longRunDay && (!week || week.sessions.some((s) => s.session?.kind === 'long')) && ['flag', `Fondo los ${weekdayPlural(a.longRunDay)}`],
     needsRace() && validDate(a.raceDay) && ['trophy', `Carrera el ${longDate(a.raceDay)}`],
   ].filter(Boolean);
   return {
-    className: 'value plan-screen',
+    className: 'value plan-screen level-screen',
     body: [
-      header('Tu plan está listo', 'Ya elegiste tu meta y tus días.', 'Este es el plan que vamos a crear para ti.'),
+      header('Tu plan está listo', [h('span', { class: 'accent' }, TRAINING_LEVELS.find((l) => l.id === level).name), '.'],
+        ['method', 'volume'].includes(level) ? `El método noruego completo para tus ${goal.short}.` : `El método noruego adaptado a ti para tus ${goal.short}.`),
+      planLadder(week),
       h('div', { class: 'plan-card' },
         h('p', { class: 'plan-card-title' }, 'PREPÁRATE PARA TUS ', h('span', {}, goal.short)),
         h('ul', {}, rows.map(([icon, text]) => h('li', {}, svg(icon), h('span', {}, text))))),
@@ -2231,7 +2234,7 @@ function render() {
 
 // Hitos estables: añadir preguntas de fuerza o carrera no hace retroceder la barra.
 const progressByStep = {
-  motive: 2, method: 4, benefit1: 6, benefit2: 8, benefit3: 10, goal: 12, level: 14, planBefore: 17, current: 20, yourLevel: 23, account: 25, welcome: 28,
+  motive: 2, method: 4, benefit1: 6, benefit2: 8, benefit3: 10, goal: 12, level: 14, planBefore: 17, current: 20, account: 25, welcome: 28,
   age: 31, sex: 34, reference: 37, frequency: 44, available: 51, longRun: 58,
   start: 65, race: 70, goalTime: 75, weeks: 75, proof: 78,
   strength: 80, strengthLevel: 83, strengthFocus: 85, strengthMinutes: 87,
