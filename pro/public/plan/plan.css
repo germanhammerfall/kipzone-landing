@@ -249,11 +249,14 @@ body[data-kind="cover"] .cta::after { content: "→"; font-size: 22px; }
 .rung-bars .on { background: var(--label-2); }
 .rung b { display: block; font-size: 18px; font-weight: 600; line-height: 1.25; }
 .rung small { display: block; margin-top: 2px; color: var(--label-2); font-size: 15px; line-height: 1.35; }
+.rung-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.rung-hours { color: var(--label-2); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rung p { display: none; }
 .rung.is-yours { align-items: start; padding: 20px 18px; background: linear-gradient(150deg, rgba(212, 245, 0, .17), rgba(212, 245, 0, .05)); box-shadow: inset 0 0 0 2px var(--accent); }
 .rung.is-yours .rung-bars .on { background: var(--accent); }
 .rung.is-yours b { font-family: var(--display); font-size: 26px; line-height: 1.12; letter-spacing: -.03em; }
-.rung.is-yours small { margin-top: 4px; color: var(--label); }
+.rung.is-yours small { margin-top: 4px; color: var(--accent); font-size: 17px; font-weight: 600; }
+.rung.is-yours .rung-hours { color: var(--label); }
 .rung.is-yours p { display: block; margin: 10px 0 0; color: var(--label); font-size: 17px; line-height: 1.4; }
 .rung-tag { display: inline-block; margin-bottom: 8px; padding: 3px 10px; border-radius: 980px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
 /* En el teléfono los cuatro niveles caben sin bajar la página. */
@@ -263,9 +266,10 @@ body[data-kind="cover"] .cta::after { content: "→"; font-size: 22px; }
   .level-screen .lead { margin: 10px 0 18px; font-size: 17px; line-height: 1.35; }
   .ladder { gap: 8px; }
   .rung { padding-block: 9px; }
-  .rung.is-yours b { font-size: 23px; }
+  .rung.is-yours b { font-size: clamp(20px, 5.9vw, 23px); }
   .rung.is-yours { padding-block: 15px; }
-  .rung.is-yours .rung-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+  .rung-hours span, .rung.is-yours .rung-hours { display: none; }
+  .rung.is-yours .rung-name { align-items: center; }
   .rung.is-yours .rung-tag { order: 1; margin: 0; }
   .rung.is-yours p { margin-top: 6px; font-size: 16px; line-height: 1.35; }
 }
@@ -626,7 +630,10 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
   .rung:nth-child(3) { min-height: 300px; }
   .rung:nth-child(4) { min-height: 332px; }
   .rung b { font-size: 22px; letter-spacing: -.025em; }
-  .rung p { display: block; margin: 10px 0 0; color: var(--label-2); font-size: 15px; line-height: 1.4; }
+  .rung-name { flex-direction: column; justify-content: flex-start; }
+  .rung-hours { font-size: 15px; }
+  .rung small { margin-top: 12px; color: var(--label); font-size: 16px; font-weight: 600; }
+  .rung p { display: block; margin: 6px 0 0; color: var(--label-2); font-size: 15px; line-height: 1.4; }
   .rung-bars { width: 40px; height: 32px; }
 }
 

@@ -682,11 +682,13 @@ function renderBenefit(index) {
 // Los cuatro niveles, del más básico al más completo. El nivel no se elige:
 // sale de lo que corre hoy, con las mismas reglas de la app (trainingLevel).
 // `race` es el texto para 21K y 42K, que usan el motor de carrera.
+// Nombre comercial y promesa de cada nivel. `week` y `race` dicen solo lo que
+// el motor de la app entrena de verdad (level_plan.dart y race_plan.dart).
 const TRAINING_LEVELS = [
-  { id: 'start', name: 'Inicio', hours: 'Estás empezando', week: 'Alternas correr y caminar, 3 días por semana.', race: 'Partes suave y subes de a poco.' },
-  { id: 'base', name: 'Base', hours: 'Menos de 4 h por semana', week: '1 sesión de umbral por semana y el resto, suave.' },
-  { id: 'method', name: 'Método noruego', hours: 'De 4 a 6 h por semana', week: 'Hasta 2 sesiones de umbral, trotes suaves y un fondo.' },
-  { id: 'volume', name: 'Más volumen', hours: 'Más de 6 h por semana', week: 'El método noruego, con más trotes suaves.' },
+  { id: 'start', name: 'Despegue', hours: 'Desde cero', win: 'De caminar a correr sin parar', week: 'Intervalos de carrera y caminata que avanzan por etapas.', raceWin: 'Construye tu distancia', race: 'Un fondo que crece por etapas, con ritmos calculados para ti.' },
+  { id: 'base', name: 'Base Aeróbica', hours: 'Menos de 4 h', win: 'Gana ritmo con pocas horas', week: '1 sesión de umbral de lactato por semana y rodajes suaves.' },
+  { id: 'method', name: 'Umbral Noruego', hours: '4 a 6 h', win: 'Sostén un ritmo más rápido', week: 'Hasta 2 sesiones de umbral de lactato por semana, más un fondo.' },
+  { id: 'volume', name: 'Alto Volumen', hours: 'Más de 6 h', win: 'Potencia tu motor aeróbico', week: 'Hasta 2 sesiones de umbral por semana y más kilómetros suaves.' },
 ];
 
 function hoursText(minutes) {
@@ -701,21 +703,22 @@ function renderLevel() {
   const mine = TRAINING_LEVELS.find((l) => l.id === level);
   const full = ['method', 'volume'].includes(level);
   const why = level !== 'start' ? `Corres ${hoursText(currentMinutes())} por semana`
-    : a.currentDays ? 'Estás empezando' : 'Todavía no corres, y está perfecto';
-  const fit = full ? ': te alcanza para el método noruego completo.' : '. Adaptamos el método noruego a ti.';
+    : a.currentDays ? 'Estás empezando' : 'Hoy partes de cero';
+  const fit = full ? ': ya puedes entrenar el método noruego completo.' : '. Este es el método noruego, adaptado a ti.';
+  const race = isRaceGoal();
   return {
     className: 'value level-screen',
     body: [
-      header('Tu resultado', ['Tu nivel es ', h('span', { class: 'accent' }, mine.name), '.'], why + fit),
+      header('Tu nivel de entrenamiento', [h('span', { class: 'accent' }, mine.name), '.'], why + fit),
       h('ol', { class: 'ladder', 'aria-label': 'Niveles, del más básico al más completo' },
         TRAINING_LEVELS.map((l, i) => {
           const yours = l.id === level;
           return h('li', { class: `rung${yours ? ' is-yours' : ''}`, 'aria-current': yours ? 'true' : null },
             h('span', { class: 'rung-bars', 'aria-hidden': 'true' }, TRAINING_LEVELS.map((_, n) => h('i', { class: n <= i ? 'on' : '' }))),
             h('div', { class: 'rung-text' },
-              h('div', { class: 'rung-name' }, yours && h('span', { class: 'rung-tag' }, 'Tu nivel'), h('b', {}, l.name)),
-              h('small', {}, l.hours),
-              h('p', {}, isRaceGoal() && l.race ? l.race : l.week)));
+              h('div', { class: 'rung-name' }, yours && h('span', { class: 'rung-tag' }, 'Tu nivel'), h('b', {}, l.name), h('span', { class: 'rung-hours' }, l.hours, l.id !== 'start' && h('span', {}, ' por semana'))),
+              h('small', {}, (race && l.raceWin) || l.win),
+              h('p', {}, (race && l.race) || l.week)));
         })),
     ],
     cta: { label: 'Continuar', onClick: next },
