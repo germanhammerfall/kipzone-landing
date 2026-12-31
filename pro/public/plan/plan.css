@@ -645,6 +645,8 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 h1 + .field-label { margin-top: 24px; }
 .lead + .field-label { margin-top: 6px; }
 .hint { margin: 14px 4px 0; color: var(--label-2); font-size: 15px; }
+.hint a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.hint + .resume { margin-inline: 4px; }
 .spaced { margin-top: 16px; }
 .spaced .row { min-height: 60px; }
 .dim { transition: opacity .2s ease; }

@@ -71,8 +71,10 @@ const ANSWER_KEYS = ['v', 'goal', 'experience', 'currentDays', 'minutesPerRun',
   'strengthLevel', 'strengthFocus', 'strengthMinutes', 'strengthPerWeek',
   'strengthDays', 'gear', 'dumbbellUnits'];
 
-// `snapshot.profile` (edad, sexo y planes anteriores) todavía no se envía: las
-// reglas de Firestore rechazan el documento completo si trae campos nuevos.
+// Sobre la persona (validFunnelProfile): van aparte porque la app no los usa
+// para armar el plan. Solo se manda lo que respondió.
+const PROFILE_KEYS = ['age', 'sex', 'planBefore'];
+
 function toDocument(snapshot) {
   const answers = {};
   for (const key of ANSWER_KEYS) {
@@ -92,14 +94,22 @@ function toDocument(snapshot) {
     reachedPaywall: !!snapshot.reachedPaywall,
     platform: snapshot.platform,
   };
+  const profile = {};
+  for (const key of PROFILE_KEYS) {
+    const value = snapshot.profile && snapshot.profile[key];
+    if (value && value !== 'skip') profile[key] = value;
+  }
+  if (Object.keys(profile).length) doc.profile = profile;
   if (snapshot.storeClick) doc.storeClick = snapshot.storeClick;
   if (snapshot.utm && Object.keys(snapshot.utm).length) doc.utm = snapshot.utm;
   return doc;
 }
 
+let withoutProfile = false; // Las reglas publicadas aún no aceptan `profile`.
+
 async function flush() {
   if (!pending || disabled) return;
-  const snapshot = pending;
+  const snapshot = withoutProfile ? { ...pending, profile: null } : pending;
   pending = null;
   try {
     const { db, auth, fs } = await loadSdk();
@@ -126,6 +136,13 @@ async function flush() {
   } catch (error) {
     // Reglas aún no publicadas, sesión anónima apagada o sin conexión: no
     // se reintenta en esta visita para no gastar lecturas ni batería.
+    // Si lo rechazado es el perfil, las respuestas del plan se mandan igual.
+    if (error && error.code === 'permission-denied' && toDocument(snapshot).profile) {
+      withoutProfile = true;
+      pending = pending || snapshot;
+      await flush();
+      return;
+    }
     if (error && (error.code === 'permission-denied' || error.code === 'auth/operation-not-allowed' || error.code === 'auth/admin-restricted-operation')) {
       disabled = true;
     }

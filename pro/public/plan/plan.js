@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=2';
-import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=10';
+import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=11';
 
 // =====================================================================
 // 1. COSAS QUE PUEDES CAMBIAR SIN SABER PROGRAMAR
@@ -849,6 +849,8 @@ const SCREENS = [
       body: [
         header('Sobre ti', '¿Cuál es tu sexo?', 'Nos ayuda a conocer a nuestros corredores. No cambia tu plan.'),
         list(SEXES.map(([value, label]) => row({ label, checked: state.profile.sex === value, onClick: () => chooseProfile('sex', value) }))),
+        h('p', { class: 'hint' }, 'Es opcional. Si respondes, aceptas que guardemos este dato según nuestra ', h('a', { href: '/privacy/', target: '_blank', rel: 'noopener' }, 'política de privacidad'), '.'),
+        h('button', { type: 'button', class: 'resume', onclick: () => chooseProfile('sex', 'skip') }, 'Prefiero no responder'),
       ],
     }),
   },
