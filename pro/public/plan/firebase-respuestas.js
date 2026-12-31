@@ -71,6 +71,8 @@ const ANSWER_KEYS = ['v', 'goal', 'experience', 'currentDays', 'minutesPerRun',
   'strengthLevel', 'strengthFocus', 'strengthMinutes', 'strengthPerWeek',
   'strengthDays', 'gear', 'dumbbellUnits'];
 
+// `snapshot.profile` (edad, sexo y planes anteriores) todavía no se envía: las
+// reglas de Firestore rechazan el documento completo si trae campos nuevos.
 function toDocument(snapshot) {
   const answers = {};
   for (const key of ANSWER_KEYS) {

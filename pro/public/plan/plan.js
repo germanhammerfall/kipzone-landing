@@ -134,6 +134,12 @@ function emptyAnswers() {
   };
 }
 
+// Sobre la persona. Va aparte de las respuestas del plan: la app no usa estos
+// datos para armarlo, así que no pueden mezclarse con ellas.
+function emptyProfile() {
+  return { age: null, sex: null, planBefore: null };
+}
+
 function load() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null');
@@ -142,6 +148,7 @@ function load() {
         step: saved.step,
         motive: MOTIVES.find(m => m.id === saved.motive)?.id,
         answers: { ...emptyAnswers(), ...saved.answers },
+        profile: { ...emptyProfile(), ...saved.profile },
         answersSavedAt: saved.answersSavedAt || new Date(saved.savedAt).toISOString(),
         utm: saved.utm || {},
         reachedPaywall: !!saved.reachedPaywall,
@@ -152,7 +159,7 @@ function load() {
   } catch (_) {
     // Navegador sin almacenamiento (modo privado): se empieza de cero.
   }
-  return { step: 'cover', answers: emptyAnswers(), answersSavedAt: null, utm: {}, reachedPaywall: false, account: null };
+  return { step: 'cover', answers: emptyAnswers(), profile: emptyProfile(), answersSavedAt: null, utm: {}, reachedPaywall: false, account: null };
 }
 
 let lastAnswersJson = null;
@@ -173,6 +180,7 @@ function save() {
       step: state.step,
       motive: state.motive,
       answers: state.answers,
+      profile: state.profile,
       utm: state.utm,
       reachedPaywall: state.reachedPaywall,
       account: state.account,
@@ -188,6 +196,7 @@ function save() {
 function send(extra = {}, now = false) {
   sendAnswers({
     answers: state.answers,
+    profile: state.profile,
     savedAt: state.answersSavedAt || new Date().toISOString(),
     step: state.step,
     reachedPaywall: state.reachedPaywall,
@@ -248,6 +257,8 @@ const ICONS = {
   battery: '<rect x="3" y="7" width="16" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 11v2M7 11v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   dumbbell: '<path d="M3 10v4m3-6v8m12-8v8m3-6v4M6 12h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   help: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.1" fill="currentColor"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 18h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  card: '<rect x="3" y="6" width="18" height="12.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10.5h18M6.5 15h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   none: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 18 18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   up: '<path d="M4 17l6-6 4 4 6-7m0 0h-5m5 0v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   google: '<path fill="currentColor" d="M21.35 11.1H12v2.98h5.38c-.24 1.42-1.68 4.16-5.38 4.16-3.24 0-5.88-2.68-5.88-5.99S8.76 6.26 12 6.26c1.84 0 3.08.79 3.78 1.46l2.58-2.48C16.7 3.69 14.56 2.75 12 2.75 6.89 2.75 2.75 6.89 2.75 12S6.89 21.25 12 21.25c5.34 0 8.87-3.75 8.87-9.04 0-.61-.07-1.07-.15-1.53Z"/>',
@@ -267,6 +278,28 @@ const LEVELS = [
   { value: 'starting', label: 'Estoy empezando', icon: 'seed' },
   { value: 'regular', label: 'Corro con regularidad', icon: 'shoe' },
   { value: 'experienced', label: 'Tengo experiencia', icon: 'medal' },
+];
+
+const AGES = [
+  ['13-17', '13 a 17', 'Con permiso de tu madre, padre o tutor'],
+  ['18-24', '18 a 24'],
+  ['25-34', '25 a 34'],
+  ['35-44', '35 a 44'],
+  ['45-54', '45 a 54'],
+  ['55+', '55 o más'],
+];
+
+const SEXES = [
+  ['male', 'Hombre'],
+  ['female', 'Mujer'],
+  ['nonBinary', 'No binario'],
+];
+
+const PLANS_BEFORE = [
+  { value: 'never', label: 'Nunca', icon: 'seed' },
+  { value: 'free', label: 'Sí, uno gratis', icon: 'phone' },
+  { value: 'paid', label: 'Sí, uno pagado', icon: 'card' },
+  { value: 'coach', label: 'Sí, con entrenador', icon: 'person' },
 ];
 
 const STRENGTH_LEVELS = [
@@ -382,6 +415,13 @@ function row({ label, sub, icon, lead, badge, checked, onClick, multi = false })
 
 const list = (...rows) => h('ul', { class: 'list', role: 'radiogroup', 'aria-labelledby': 'titulo' }, rows);
 
+// Tarjetas grandes en cuadrícula, para respuestas muy cortas.
+function tiles(options, { selected, onPick }) {
+  return h('div', { class: 'tiles', role: 'radiogroup', 'aria-labelledby': 'titulo' },
+    options.map(([value, label, sub]) => h('button', { type: 'button', class: 'tile', role: 'radio', 'aria-checked': String(selected === value), onclick: () => onPick(value) },
+      h('b', {}, label), sub && h('small', {}, sub))));
+}
+
 // Botones de números o días en una fila.
 function chips(values, { label, selected, onPick, enabled = () => true, tall = false, aria }) {
   return h('div', { class: `segments${tall ? '' : ' segments-small'}`, style: `grid-template-columns: repeat(${values.length}, 1fr)`, role: 'group', 'aria-label': aria || null },
@@ -408,6 +448,17 @@ function set(change) {
 // Elige y pasa sola a la siguiente pantalla (preguntas de una sola opción).
 function choose(change) {
   set(change);
+  advance();
+}
+
+function chooseProfile(key, value) {
+  state.profile[key] = value;
+  save();
+  render();
+  advance();
+}
+
+function advance() {
   window.clearTimeout(advanceTimer);
   advanceTimer = window.setTimeout(next, reduceMotion() ? 0 : 280);
 }
@@ -628,6 +679,49 @@ function renderBenefit(index) {
   };
 }
 
+// Los cuatro niveles, del más básico al más completo. El nivel no se elige:
+// sale de lo que corre hoy, con las mismas reglas de la app (trainingLevel).
+// `race` es el texto para 21K y 42K, que usan el motor de carrera.
+const TRAINING_LEVELS = [
+  { id: 'start', name: 'Inicio', hours: 'Estás empezando', week: 'Alternas correr y caminar, 3 días por semana.', race: 'Partes suave y subes de a poco.' },
+  { id: 'base', name: 'Base', hours: 'Menos de 4 h por semana', week: '1 sesión de umbral por semana y el resto, suave.' },
+  { id: 'method', name: 'Método noruego', hours: 'De 4 a 6 h por semana', week: 'Hasta 2 sesiones de umbral, trotes suaves y un fondo.' },
+  { id: 'volume', name: 'Más volumen', hours: 'Más de 6 h por semana', week: 'El método noruego, con más trotes suaves.' },
+];
+
+function hoursText(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ');
+}
+
+function renderLevel() {
+  const a = state.answers;
+  const level = levelOf();
+  const mine = TRAINING_LEVELS.find((l) => l.id === level);
+  const full = ['method', 'volume'].includes(level);
+  const why = level !== 'start' ? `Corres ${hoursText(currentMinutes())} por semana`
+    : a.currentDays ? 'Estás empezando' : 'Todavía no corres, y está perfecto';
+  const fit = full ? ': te alcanza para el método noruego completo.' : '. Adaptamos el método noruego a ti.';
+  return {
+    className: 'value level-screen',
+    body: [
+      header('Tu resultado', ['Tu nivel es ', h('span', { class: 'accent' }, mine.name), '.'], why + fit),
+      h('ol', { class: 'ladder', 'aria-label': 'Niveles, del más básico al más completo' },
+        TRAINING_LEVELS.map((l, i) => {
+          const yours = l.id === level;
+          return h('li', { class: `rung${yours ? ' is-yours' : ''}`, 'aria-current': yours ? 'true' : null },
+            h('span', { class: 'rung-bars', 'aria-hidden': 'true' }, TRAINING_LEVELS.map((_, n) => h('i', { class: n <= i ? 'on' : '' }))),
+            h('div', { class: 'rung-text' },
+              h('div', { class: 'rung-name' }, yours && h('span', { class: 'rung-tag' }, 'Tu nivel'), h('b', {}, l.name)),
+              h('small', {}, l.hours),
+              h('p', {}, isRaceGoal() && l.race ? l.race : l.week)));
+        })),
+    ],
+    cta: { label: 'Continuar', onClick: next },
+  };
+}
+
 const SCREENS = [
   {
     id: 'cover',
@@ -639,7 +733,7 @@ const SCREENS = [
           h('p', { class: 'eyebrow' }, 'KipZone Pro'),
           h('h1', { id: 'titulo' }, 'Corramos ', h('span', {}, 'juntos.')),
           h('p', { class: 'lead' }, 'Cuéntanos qué distancia te ilusiona correr y qué días puedes entrenar. Armemos un plan a tu ritmo.'),
-          hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); state.motive = null; forget(); render(); } }, 'Empezar de cero')),
+          hasProgress() && h('button', { type: 'button', class: 'resume', onclick: () => { state.answers = emptyAnswers(); state.profile = emptyProfile(); state.motive = null; forget(); render(); } }, 'Empezar de cero')),
       ],
       cta: { label: hasProgress() ? 'Seguir donde quedé' : 'Crear mi plan', onClick: () => (hasProgress() ? resumePlan() : next()) },
       note: '3 minutos · Cuestionario gratuito',
@@ -692,6 +786,18 @@ const SCREENS = [
     }),
   },
 
+  // ---- Planes anteriores ----
+  {
+    id: 'planBefore',
+    kind: 'question',
+    render: () => ({
+      body: [
+        header('Tu experiencia', '¿Has seguido un plan de entrenamiento antes?'),
+        list(PLANS_BEFORE.map(({ value, ...o }) => row({ ...o, checked: state.profile.planBefore === value, onClick: () => chooseProfile('planBefore', value) }))),
+      ],
+    }),
+  },
+
   // ---- Lo que corre hoy ----
   {
     id: 'current',
@@ -715,9 +821,34 @@ const SCREENS = [
     },
   },
 
+  // ---- Resultado: el nivel que le corresponde ----
+  { id: 'yourLevel', kind: 'value', render: renderLevel },
+
   // ---- Cuenta obligatoria después de las primeras preguntas ----
   { id: 'account', kind: 'account', when: () => !accountUid && !state.deferred, render: renderAccount },
   { id: 'welcome', kind: 'account', when: () => Boolean(welcome), render: renderWelcome },
+
+  // ---- Sobre la persona ----
+  {
+    id: 'age',
+    kind: 'question',
+    render: () => ({
+      body: [
+        header('Sobre ti', '¿Qué edad tienes?', 'Nos ayuda a conocer a nuestros corredores. No cambia tu plan.'),
+        tiles(AGES, { selected: state.profile.age, onPick: (v) => chooseProfile('age', v) }),
+      ],
+    }),
+  },
+  {
+    id: 'sex',
+    kind: 'question',
+    render: () => ({
+      body: [
+        header('Sobre ti', '¿Cuál es tu sexo?', 'Nos ayuda a conocer a nuestros corredores. No cambia tu plan.'),
+        list(SEXES.map(([value, label]) => row({ label, checked: state.profile.sex === value, onClick: () => chooseProfile('sex', value) }))),
+      ],
+    }),
+  },
 
   // ---- Marca de referencia ----
   {
@@ -899,7 +1030,7 @@ const SCREENS = [
       return {
         body: [
           header('Tu plan', '¿Cuánto quieres que dure tu plan?'),
-          list(goal.weeks.map((w) => row({ lead: String(w), label: `${w} semanas`, sub: `Terminas el ${longDate(plusDays(start, w * 7 - 1))}`, badge: w === goal.recommended ? 'Recomendado' : null, checked: state.answers.weeks === w, onClick: () => choose((x) => { x.weeks = w; }) }))),
+          list(goal.weeks.map((w) => row({ lead: String(w), label: `${w} semanas`, sub: `Hasta el ${longDate(plusDays(start, w * 7 - 1))}`, badge: w === goal.recommended ? 'Recomendado' : null, checked: state.answers.weeks === w, onClick: () => choose((x) => { x.weeks = w; }) }))),
         ],
       };
     },
@@ -1973,6 +2104,9 @@ const done = {
   motive: () => Boolean(state.motive || state.answers.goal),
   goal: () => !!state.answers.goal,
   level: () => !!state.answers.experience,
+  planBefore: () => !!state.profile.planBefore,
+  age: () => !!state.profile.age,
+  sex: () => !!state.profile.sex,
   current: () => { const a = state.answers; return a.currentDays != null && (a.currentDays === 0 || a.minutesPerRun != null); },
   reference: () => { const a = state.answers; return a.referenceUnknown || paceOk(referenceSeconds(), a.referenceMeters); },
   frequency: () => (state.answers.weeklySessions || 0) >= minRunDays(),
@@ -2006,7 +2140,10 @@ function resumePlan() {
 }
 
 function resumeStep() {
-  const pending = questions().find((q) => !done[q.id]());
+  // Quien ya iba más adelante cuando se agregaron las preguntas personales
+  // no vuelve atrás por ellas.
+  const passed = { planBefore: done.current, age: done.frequency, sex: done.frequency };
+  const pending = questions().find((q) => !done[q.id]() && !passed[q.id]?.());
   if (pending) return pending.id;
   if (savedStep === 'download' || savedStep === 'trial') return 'paywall';
   return ['summary', 'paywall'].includes(savedStep) && active().some((s) => s.id === savedStep) ? savedStep : 'summary';
@@ -2089,8 +2226,8 @@ function render() {
 
 // Hitos estables: añadir preguntas de fuerza o carrera no hace retroceder la barra.
 const progressByStep = {
-  motive: 2, method: 4, benefit1: 6, benefit2: 8, benefit3: 10, goal: 12, level: 15, current: 20, account: 25, welcome: 30,
-  reference: 37, frequency: 44, available: 51, longRun: 58,
+  motive: 2, method: 4, benefit1: 6, benefit2: 8, benefit3: 10, goal: 12, level: 14, planBefore: 17, current: 20, yourLevel: 23, account: 25, welcome: 28,
+  age: 31, sex: 34, reference: 37, frequency: 44, available: 51, longRun: 58,
   start: 65, race: 70, goalTime: 75, weeks: 75, proof: 78,
   strength: 80, strengthLevel: 83, strengthFocus: 85, strengthMinutes: 87,
   strengthPerWeek: 89, strengthDays: 91, gear: 94, finishAccount: 96,
