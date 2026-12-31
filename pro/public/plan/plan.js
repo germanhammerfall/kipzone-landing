@@ -688,7 +688,7 @@ const TRAINING_LEVELS = [
   { id: 'start', name: 'Despegue', hours: 'Desde cero', win: 'De caminar a correr sin parar', week: 'Intervalos de carrera y caminata que avanzan por etapas.', raceWin: 'Construye tu distancia', race: 'Un fondo que crece por etapas, con ritmos calculados para ti.' },
   { id: 'base', name: 'Base Aeróbica', hours: 'Menos de 4 h', win: 'Gana ritmo con pocas horas', week: '1 sesión de umbral de lactato por semana y rodajes suaves.' },
   { id: 'method', name: 'Umbral Noruego', hours: '4 a 6 h', win: 'Sostén un ritmo más rápido', week: 'Hasta 2 sesiones de umbral de lactato por semana, más un fondo.' },
-  { id: 'volume', name: 'Alto Volumen', hours: 'Más de 6 h', win: 'Potencia tu motor aeróbico', week: 'Hasta 2 sesiones de umbral por semana y más kilómetros suaves.' },
+  { id: 'volume', name: 'Nivel Avanzado', hours: 'Más de 6 h', win: 'Potencia tu motor aeróbico', week: 'Hasta 2 sesiones de umbral por semana y más kilómetros suaves.' },
 ];
 
 function hoursText(minutes) {
