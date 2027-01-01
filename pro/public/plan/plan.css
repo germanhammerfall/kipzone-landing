@@ -179,6 +179,9 @@ body[data-kind="cover"] .cta::after { content: "→"; font-size: 22px; }
 .row:active, .tile:active { transform: scale(.985); }
 .row[aria-checked="true"], .tile[aria-checked="true"] { background: rgba(212, 245, 0, .09); box-shadow: inset 0 0 0 2px var(--accent); }
 .row[role="checkbox"] { min-height: 60px; }
+.gender-screen .list { gap: 14px; }
+.gender-screen .row { min-height: 68px; }
+@media (max-height: 700px) { .gender-screen .list { gap: 10px; } .gender-screen .row { min-height: 60px; } }
 .icon {
   display: grid;
   flex: 0 0 auto;

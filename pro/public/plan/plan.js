@@ -291,9 +291,10 @@ const AGES = [
 ];
 
 const SEXES = [
-  ['male', 'Hombre'],
-  ['female', 'Mujer'],
+  ['male', 'Masculino'],
+  ['female', 'Femenino'],
   ['nonBinary', 'No binario'],
+  ['skip', 'Prefiero no decirlo'],
 ];
 
 const PLANS_BEFORE = [
@@ -778,6 +779,20 @@ const SCREENS = [
       } },
     }),
   },
+  // Segunda pregunta. Opcional: «Prefiero no decirlo» nunca se envía.
+  {
+    id: 'sex',
+    kind: 'question',
+    render: () => ({
+      className: 'question gender-screen',
+      body: [
+        h('h1', { id: 'titulo' }, '¿Cuál es tu género?'),
+        h('p', { class: 'lead' }, 'Nos ayuda a conocer a nuestros corredores. No será visible en tu perfil.'),
+        list(SEXES.map(([value, label]) => row({ label, checked: state.profile.sex === value, onClick: () => { state.profile.sex = value; save(); render(); } }))),
+      ],
+      cta: { label: 'Continuar', disabled: !state.profile.sex, onClick: next },
+    }),
+  },
   { id: 'method', kind: 'value', render: renderTrust },
   ...[0, 1, 2].map(index => ({
     id: 'benefit' + (index + 1), kind: 'value', render: () => renderBenefit(index),
@@ -857,18 +872,6 @@ const SCREENS = [
       body: [
         header('Sobre ti', '¿Qué edad tienes?', 'Nos ayuda a conocer a nuestros corredores. No cambia tu plan.'),
         tiles(AGES, { selected: state.profile.age, onPick: (v) => chooseProfile('age', v) }),
-      ],
-    }),
-  },
-  {
-    id: 'sex',
-    kind: 'question',
-    render: () => ({
-      body: [
-        header('Sobre ti', '¿Cuál es tu sexo?', 'Nos ayuda a conocer a nuestros corredores. No cambia tu plan.'),
-        list(SEXES.map(([value, label]) => row({ label, checked: state.profile.sex === value, onClick: () => chooseProfile('sex', value) }))),
-        h('p', { class: 'hint' }, 'Es opcional. Si respondes, aceptas que guardemos este dato según nuestra ', h('a', { href: '/privacy/', target: '_blank', rel: 'noopener' }, 'política de privacidad'), '.'),
-        h('button', { type: 'button', class: 'resume', onclick: () => chooseProfile('sex', 'skip') }, 'Prefiero no responder'),
       ],
     }),
   },
@@ -2183,7 +2186,7 @@ function resumePlan() {
 function resumeStep() {
   // Quien ya iba más adelante cuando se agregaron las preguntas personales
   // no vuelve atrás por ellas.
-  const passed = { planBefore: done.current, age: done.frequency, sex: done.frequency };
+  const passed = { planBefore: done.current, age: done.frequency, sex: done.goal };
   const pending = questions().find((q) => !done[q.id]() && !passed[q.id]?.());
   if (pending) return pending.id;
   if (savedStep === 'download' || savedStep === 'trial') return 'paywall';
@@ -2267,8 +2270,8 @@ function render() {
 
 // Hitos estables: añadir preguntas de fuerza o carrera no hace retroceder la barra.
 const progressByStep = {
-  motive: 2, method: 4, benefit1: 6, benefit2: 8, benefit3: 10, goal: 12, level: 14, planBefore: 17, current: 20, account: 25, welcome: 28,
-  age: 31, sex: 34, reference: 37, frequency: 44, available: 51, longRun: 58,
+  motive: 2, sex: 3, method: 4, benefit1: 6, benefit2: 8, benefit3: 10, goal: 12, level: 14, planBefore: 17, current: 20, account: 25, welcome: 28,
+  age: 32, reference: 37, frequency: 44, available: 51, longRun: 58,
   start: 65, race: 70, goalTime: 75, weeks: 75, proof: 78,
   strength: 80, strengthLevel: 83, strengthFocus: 85, strengthMinutes: 87,
   strengthPerWeek: 89, strengthDays: 91, gear: 94, finishAccount: 96,
