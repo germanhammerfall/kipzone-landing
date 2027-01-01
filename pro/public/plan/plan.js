@@ -1,4 +1,5 @@
 import * as E from './engine.js?v=2';
+import { strengthSession } from './fuerza.js?v=1';
 import { sendAnswers, createAccount, currentAccount, sendVerification, resetPassword } from './firebase-respuestas.js?v=11';
 
 // =====================================================================
@@ -725,6 +726,24 @@ function planLadder(week) {
     }));
 }
 
+// La fuerza que va a recibir en la app: sus días y su sesión. Igual que en la
+// app, hay una sesión en cada día que eligió.
+function strengthPlan(a = state.answers) {
+  if (!a.includeStrength) return null;
+  const session = strengthSession(a);
+  return session && { ...session, days: [...a.strengthDays].sort((x, y) => x - y) };
+}
+
+const strengthFocusLabel = (a = state.answers) => (a.strengthFocus === 'fullBody' ? 'Cuerpo completo' : 'Piernas y tronco');
+
+// «Martes y jueves»
+function daysText(days) {
+  const names = days.map((d, i) => (i ? DAY_LOWER[d - 1] : DAY_NAMES[d - 1]));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0];
+}
+
+const doseText = (e) => `${plural(e.sets, 'serie', 'series')} de ${e.target} ${e.measure === 'time' ? 'segundos' : 'repeticiones'}${e.perSide ? ' por lado' : ''}`;
+
 const SCREENS = [
   {
     id: 'cover',
@@ -1407,12 +1426,13 @@ function renderPlan() {
   const level = levelOf();
   const week = goal.race ? null : E.buildWeek(engineAnswers());
   const runDays = week ? week.sessions.filter((s) => s.session).length : Math.min(a.weeklySessions || 3, a.availableDays.length || 7);
-  const strength = a.includeStrength ? (a.strengthPerWeek || 2) : 0;
+  const strength = strengthPlan(a);
+  const strengthCount = strength ? strength.days.length || a.strengthPerWeek || 2 : 0;
   const result = paces();
   const rows = [
     ['calendar', `${planWeeks()} semanas de entrenamiento`],
     ['shoe', `${plural(runDays, 'día', 'días')} de carrera por semana`],
-    strength > 0 && ['dumbbell', `${plural(strength, 'sesión', 'sesiones')} de fuerza por semana`],
+    strengthCount > 0 && ['dumbbell', `${plural(strengthCount, 'sesión', 'sesiones')} de fuerza por semana`],
     // Despegue y Base Aeróbica no llevan fondo en 5K y 10K.
     a.longRunDay && (!week || week.sessions.some((s) => s.session?.kind === 'long')) && ['flag', `Fondo los ${weekdayPlural(a.longRunDay)}`],
     needsRace() && validDate(a.raceDay) && ['trophy', `Carrera el ${longDate(a.raceDay)}`],
@@ -1432,12 +1452,25 @@ function renderPlan() {
         h('h2', { class: 'section-title' }, 'Tu semana tipo'),
         week.level === 'start' && h('p', { class: 'note' }, `Semana 1 de ${E.C25K_WEEKS}: cada semana corres un poco más.`),
         h('ol', { class: 'week', 'aria-label': 'Semana tipo' },
-          week.sessions.map(({ weekday: wd, session }) =>
-            h('li', { class: `day day-${session ? session.kind : 'rest'}` },
+          week.sessions.map(({ weekday: wd, session }) => {
+            const lifts = strength?.days.includes(wd);
+            return h('li', { class: `day day-${session ? session.kind : lifts ? 'strength' : 'rest'}` },
               h('span', { class: 'day-name' }, DAY_SHORT[wd - 1]),
               h('div', { class: 'day-body' },
-                h('b', {}, session ? session.title : 'Descanso'),
-                session && h('small', {}, session.detail))))),
+                (session || !lifts) && h('b', {}, session ? session.title : 'Descanso'),
+                session && h('small', {}, session.detail),
+                lifts && h('b', { class: 'day-lift' }, svg('dumbbell'), `Fuerza · ${a.strengthMinutes} min`),
+                lifts && h('small', {}, `${strengthFocusLabel(a)} · ${plural(strength.exercises.length, 'ejercicio', 'ejercicios')}`)));
+          })),
+      ],
+      strength && [
+        h('h2', { class: 'section-title' }, 'Tu plan de fuerza'),
+        h('p', { class: 'note strength-note' }, `${strength.days.length ? `${daysText(strength.days)} · ` : ''}${a.strengthMinutes} min · ${strengthFocusLabel(a)}`),
+        h('ol', { class: 'week lifts', 'aria-label': 'Ejercicios de tu sesión de fuerza' },
+          strength.exercises.map((e) => h('li', { class: 'day' },
+            h('span', { class: 'lift-dose', 'aria-hidden': 'true' }, `${e.sets}×${e.target}${e.measure === 'time' ? ' s' : ''}`),
+            h('div', { class: 'day-body' }, h('b', {}, e.title), h('small', {}, doseText(e)))))),
+        h('p', { class: 'note' }, 'Cada sesión incluye calentamiento y estiramientos. En la app sigues cada ejercicio paso a paso.'),
       ],
       h('p', { class: 'note' }, 'Plan orientativo. No es una recomendación deportiva validada ni reemplaza a un profesional.'),
     ],
@@ -1830,7 +1863,7 @@ function answersSummary() {
     ['Carrera', needsRace() ? capital(longDate(a.raceDay)) : a.withRace === false ? 'No tengo carrera' : ''],
     ['Meta de tiempo', isRaceGoal() && a.goalTimeAnswered ? (a.goalSeconds ? E.formatDuration(a.goalSeconds) : 'Sin meta') : ''],
     ['Duración', planWeeks() ? `${planWeeks()} semanas` : ''],
-    ['Fuerza', a.includeStrength === true ? `${a.strengthPerWeek || 2} × ${a.strengthMinutes} min por semana` : a.includeStrength === false ? 'Solo correr' : ''],
+    ['Fuerza', a.includeStrength === true ? `${a.strengthDays.length || a.strengthPerWeek || 2} × ${a.strengthMinutes} min por semana` : a.includeStrength === false ? 'Solo correr' : ''],
   ].filter((x) => x[1]);
   return h('details', { class: 'answers' },
     h('summary', {}, 'Tus respuestas'),

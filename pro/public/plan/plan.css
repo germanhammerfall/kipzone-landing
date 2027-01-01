@@ -464,6 +464,14 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .day-body small { color: var(--label-2); font-size: 14px; line-height: 1.4; }
 .day-quality .day-name, .day-quality .day-body b { color: var(--accent); }
 .day-long .day-name, .day-long .day-body b { color: var(--gold); }
+.day-strength .day-name { color: var(--label); }
+:is(.day-quality, .day-long) .day-body b.day-lift { color: var(--label); }
+.day-lift { display: flex; align-items: center; gap: 8px; }
+.day-body small + .day-lift { margin-top: 10px; }
+.day-lift svg { flex: 0 0 auto; width: 18px; height: 18px; color: var(--accent); }
+.lifts .day { grid-template-columns: 64px 1fr; }
+.lift-dose { padding-top: 1px; color: var(--accent); font-family: var(--display); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-screen .strength-note { margin: -6px 0 14px; color: var(--label-2); font-size: 16px; }
 .day-rest .day-body b { color: var(--label-3); font-weight: 500; }
 .plan-screen .metrics { margin-top: 0; }
 .plan-screen .ladder { margin-bottom: 28px; }
