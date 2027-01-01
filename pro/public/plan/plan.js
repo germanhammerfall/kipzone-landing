@@ -1786,6 +1786,7 @@ function renderAccount() {
         h('label', { class: 'field', for: 'correo' }, h('span', {}, 'Correo electrónico'), email),
         !quick && h('label', { class: 'field', for: 'clave' }, h('span', {}, 'Contraseña'), password),
         h('button', { type: 'submit', class: 'cta', disabled: accountBusy }, accountBusy ? 'Guardando…' : login ? 'Iniciar sesión' : quick ? 'Unirme al club' : 'Crear cuenta')),
+      h('p', { class: 'actions-note account-privacy' }, 'Al continuar aceptas la ', h('a', { href: '/privacy/', target: '_blank', rel: 'noopener' }, 'política de privacidad'), '.'),
       accountError && h('p', { class: 'note account-error', role: 'alert' }, accountError),
       (accountResetOffer || (blocked && login)) && h('button', {
         type: 'button',

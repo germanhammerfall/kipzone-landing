@@ -618,6 +618,7 @@ h1 + .slider, h1 + .stepper, .lead + .slider, .lead + .stepper { margin-top: 0; 
 .store-button small { font-size: 12px; font-weight: 500; letter-spacing: 0; opacity: .8; }
 @media (min-width: 40rem) { .store-buttons { grid-template-columns: 1fr 1fr; } }
 .actions-note { margin: 0; color: var(--label-2); font-size: 13px; text-align: center; }
+.account-privacy { margin: 12px 0 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
